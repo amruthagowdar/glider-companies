@@ -68,6 +68,33 @@ export function canDeleteTrip(trip: Pick<Trip, 'tripStatus' | 'driverId'>): bool
   return ['PENDING', 'CONFIRMED', 'TRIP_CREATED', 'SEARCHING_DRIVER'].includes(status)
 }
 
+export function canCompanyCancelTrip(
+  trip: Pick<Trip, 'tripStatus' | 'scheduledDate' | 'scheduledTime'>
+): boolean {
+  const st = String(trip.tripStatus || '').toUpperCase()
+  if (
+    [
+      'COMPLETED',
+      'TRIP_COMPLETED',
+      'CANCELLED',
+      'CANCELLED_BY_DRIVER',
+      'CANCELLED_BY_CUSTOMER',
+      'REJECTED',
+    ].includes(st)
+  ) {
+    return false
+  }
+  if (!trip.scheduledDate || !trip.scheduledTime) return false
+  const datePart = String(trip.scheduledDate).trim().slice(0, 10)
+  const timeMatch = String(trip.scheduledTime).trim().match(/^(\d{1,2}):(\d{2})/)
+  if (!timeMatch) return false
+  const hh = timeMatch[1].padStart(2, '0')
+  const mm = timeMatch[2]
+  const pickupMs = new Date(`${datePart}T${hh}:${mm}:00+05:30`).getTime()
+  if (Number.isNaN(pickupMs)) return false
+  return pickupMs - Date.now() >= 2 * 60 * 60 * 1000
+}
+
 export const serviceTypeConfig: Record<ServiceType, { label: string; color: string; icon: string; bg: string }> = {
   RAC: { label: 'Airport Transfer', color: 'text-sky-700', bg: 'bg-sky-50 border-sky-200', icon: 'Plane' },
   ETS: { label: 'Employee Transport', color: 'text-indigo-700', bg: 'bg-indigo-50 border-indigo-200', icon: 'Users' },

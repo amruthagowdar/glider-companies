@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Modal } from '../ui/Modal'
 import { vendorApi } from '../../lib/api'
+import { canCompanyCancelTrip } from '../../lib/utils'
 import type { Trip } from '../../types'
 import { XCircle } from 'lucide-react'
 
@@ -32,6 +33,9 @@ export const CancelTripModal: React.FC<CancelTripModalProps> = ({
   const cancelMutation = useMutation({
     mutationFn: async () => {
       if (!trip) return
+      if (!canCompanyCancelTrip(trip)) {
+        throw new Error('Trips can only be cancelled at least 2 hours before pickup time')
+      }
       const trimmed = reason.trim()
       if (!trimmed) {
         throw new Error('Please enter a cancellation reason')

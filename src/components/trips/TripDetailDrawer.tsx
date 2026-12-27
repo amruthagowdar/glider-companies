@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Drawer } from '../ui/Modal'
 import { StatusBadge, PaymentBadge } from '../ui/StatusBadge'
 import { TripStatusTimeline } from '../ui/TripStatusTimeline'
-import { formatCurrency, formatDateTime, canDeleteTrip } from '../../lib/utils'
+import { formatCurrency, formatDateTime, canDeleteTrip, canCompanyCancelTrip } from '../../lib/utils'
 import { vendorApi } from '../../lib/api'
 import { fetchTripLiveDetailsFromNeon } from '../../lib/neonClient'
 import toast from 'react-hot-toast'
@@ -1031,15 +1031,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             >
               Close
             </button>
-            {onCancelTrip &&
-              ![
-                'COMPLETED',
-                'TRIP_COMPLETED',
-                'CANCELLED',
-                'CANCELLED_BY_DRIVER',
-                'CANCELLED_BY_CUSTOMER',
-                'REJECTED',
-              ].includes(String((liveTrip || trip).tripStatus || '').toUpperCase()) && (
+            {onCancelTrip && canCompanyCancelTrip(liveTrip || trip) && (
                 <button
                   type="button"
                   onClick={() => onCancelTrip(trip)}

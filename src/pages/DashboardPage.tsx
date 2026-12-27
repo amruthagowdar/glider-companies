@@ -18,6 +18,7 @@ import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
 import { TripRouteMapModal } from '../components/trips/TripRouteMapModal'
 import { CancelTripModal } from '../components/trips/CancelTripModal'
 import { TripRowActionMenu } from '../components/trips/TripRowActionMenu'
+import { canCompanyCancelTrip } from '../lib/utils'
 import { EditTripModal } from '../components/trips/EditTripModal'
 import type { DashboardData, Trip, ServiceType } from '../types'
 import toast from 'react-hot-toast'
@@ -239,53 +240,79 @@ export const DashboardPage: React.FC = () => {
           columns={[
             {
               key: 'tripNo',
-              header: 'Trip',
+              header: 'Trip No',
+              render: (row) => (
+                <span className="font-semibold text-sky-900 hover:underline whitespace-nowrap">
+                  {row.tripNo}
+                </span>
+              ),
+            },
+            {
+              key: 'serviceType',
+              header: 'Service',
               render: (row) => {
                 const isETS = row.serviceType === 'ETS' || String(row.tripNo || '').startsWith('ETS-')
                 return (
-                  <div className="flex items-center gap-2 py-1 whitespace-nowrap">
-                    <span className="font-mono font-bold text-[#171717]">{row.tripNo}</span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        isETS
-                          ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-                          : 'bg-sky-50 text-sky-800 border border-sky-200'
-                      }`}
-                    >
-                      {isETS ? 'ETS' : row.serviceType}
-                    </span>
-                  </div>
+                  <span
+                    className={`text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap ${
+                      isETS
+                        ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                        : 'bg-sky-50 text-sky-800 border border-sky-200'
+                    }`}
+                  >
+                    {isETS ? 'ETS' : row.serviceType === 'RAC' ? 'AIRPORT' : row.serviceType}
+                  </span>
                 )
               },
             },
             {
               key: 'passengerName',
-              header: 'Passenger & Vehicle',
+              header: 'Passenger / Employee',
+              render: (row) => {
+                const isETS = row.serviceType === 'ETS' || String(row.tripNo || '').startsWith('ETS-')
+                return (
+                  <div>
+                    <p className="font-medium text-slate-800 text-xs">{row.passengerName}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {isETS ? 'Employee' : 'Customer'} • {row.passengerPhone}
+                    </p>
+                  </div>
+                )
+              },
+            },
+            {
+              key: 'pickup',
+              header: 'Pickup & Drop',
               render: (row) => (
-                <div className="py-1">
-                  <p className="font-semibold text-[#171717]">{row.passengerName}</p>
-                  <p className="text-[11px] text-slate-400">
-                    {row.vehicleRegNo || (row.driverId ? 'Assigned Vehicle' : 'Unassigned')}
+                <div className="text-xs max-w-[200px] truncate">
+                  <p className="text-slate-800 truncate" title={row.pickup}>
+                    📍 {row.pickup}
+                  </p>
+                  <p className="text-slate-400 truncate mt-0.5" title={row.drop}>
+                    🏁 {row.drop}
                   </p>
                 </div>
               ),
             },
             {
-              key: 'route',
-              header: 'Route',
+              key: 'scheduledDate',
+              header: 'Date & Time',
               render: (row) => (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setRouteTrip(row)
-                  }}
-                  title={`${row.pickup} → ${row.drop}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Navigation className="w-3 h-3 text-sky-700" />
-                  <span>View Route</span>
-                </button>
+                <div className="text-xs whitespace-nowrap">
+                  <p className="font-medium text-slate-800">{row.scheduledDate}</p>
+                  <p className="text-slate-400 text-[11px]">{row.scheduledTime}</p>
+                </div>
+              ),
+            },
+            {
+              key: 'driverName',
+              header: 'Vehicle No',
+              render: (row) => (
+                <span className="text-xs font-medium text-slate-700 whitespace-nowrap">
+                  {row.vehicleRegNo || row.driverName || (
+                    <span className="text-amber-600 font-medium">Unassigned</span>
+                  )}
+                </span>
               ),
             },
             {
@@ -297,23 +324,12 @@ export const DashboardPage: React.FC = () => {
               key: 'actions',
               header: 'Actions',
               className: 'text-right',
-              render: (row) => {
-                const st = String(row.tripStatus || '').toUpperCase()
-                const canCancel = ![
-                  'COMPLETED',
-                  'TRIP_COMPLETED',
-                  'CANCELLED',
-                  'CANCELLED_BY_DRIVER',
-                  'CANCELLED_BY_CUSTOMER',
-                  'REJECTED',
-                ].includes(st)
-                return (
-                  <TripRowActionMenu
-                    canCancel={canCancel}
-                    onCancel={() => setCancelTrip(row)}
-                  />
-                )
-              },
+              render: (row) => (
+                <TripRowActionMenu
+                  canCancel={canCompanyCancelTrip(row)}
+                  onCancel={() => setCancelTrip(row)}
+                />
+              ),
             },
           ]}
           data={data?.recentTrips || []}

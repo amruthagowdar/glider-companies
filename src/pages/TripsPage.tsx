@@ -13,7 +13,7 @@ import { EditTripModal } from '../components/trips/EditTripModal'
 import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
 import { CancelTripModal } from '../components/trips/CancelTripModal'
 import { TripRowActionMenu } from '../components/trips/TripRowActionMenu'
-import { formatDateTime } from '../lib/utils'
+import { formatDateTime, canCompanyCancelTrip } from '../lib/utils'
 import type { Trip, ServiceType, TripStatus, Driver } from '../types'
 import toast from 'react-hot-toast'
 
@@ -394,23 +394,12 @@ export const TripsPage: React.FC = () => {
               key: 'actions',
               header: 'Actions',
               className: 'text-right',
-              render: (row) => {
-                const st = String(row.tripStatus || '').toUpperCase()
-                const canCancel = ![
-                  'COMPLETED',
-                  'TRIP_COMPLETED',
-                  'CANCELLED',
-                  'CANCELLED_BY_DRIVER',
-                  'CANCELLED_BY_CUSTOMER',
-                  'REJECTED',
-                ].includes(st)
-                return (
-                  <TripRowActionMenu
-                    canCancel={canCancel}
-                    onCancel={() => setCancelTrip(row)}
-                  />
-                )
-              },
+              render: (row) => (
+                <TripRowActionMenu
+                  canCancel={canCompanyCancelTrip(row)}
+                  onCancel={() => setCancelTrip(row)}
+                />
+              ),
             },
           ]}
           data={paginatedTrips}
