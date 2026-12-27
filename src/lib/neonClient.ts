@@ -626,60 +626,89 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
     const statusTimelineJson = payload.statusTimeline
       ? JSON.stringify(payload.statusTimeline)
       : null
-    const [inserted] = await sql`
-      INSERT INTO trips (
-        trip_no,
-        source,
-        company_id,
-        service_type,
-        passenger_name,
-        passenger_phone,
-        pickup,
-        drop,
-        pickup_lat,
-        pickup_lng,
-        drop_lat,
-        drop_lng,
-        pickup_place_id,
-        drop_place_id,
-        scheduled_date,
-        scheduled_time,
-        trip_amount,
-        trip_status,
-        payment_status,
-        payment_method,
-        financial_source,
-        vendor_hidden,
-        notes,
-        status_timeline
-      ) VALUES (
-        ${tripNo},
-        'COMPANY',
-        ${getActiveCompanyId()},
-        ${serviceType},
-        ${payload.passengerName || 'Passenger'},
-        ${payload.passengerPhone || '0000000000'},
-        ${payload.pickup || 'Pickup Location'},
-        ${payload.drop || 'Drop Location'},
-        ${payload.pickupLat ?? null},
-        ${payload.pickupLng ?? null},
-        ${payload.dropLat ?? null},
-        ${payload.dropLng ?? null},
-        ${payload.pickupPlaceId ?? null},
-        ${payload.dropPlaceId ?? null},
-        ${scheduledDate},
-        ${timeWithSec},
-        ${tripAmount},
-        'REQUESTED',
-        'PENDING',
-        'ADMIN_BILLING',
-        'COMPANY_PORTAL',
-        false,
-        ${payload.notes || '[Company Portal] Created via Glider Company Portal'},
-        ${statusTimelineJson}::jsonb
-      )
-      RETURNING *
-    `
+    const rawNotes = String(payload.notes || '').trim()
+    const notesText = rawNotes.includes('[Company Portal]')
+      ? rawNotes
+      : `[Company Portal] ${rawNotes || 'Created via Glider Company Portal'}`.trim()
+
+    const insertTripRow = async (sourceValue: 'COMPANY' | 'VENDOR') => {
+      const [row] = await sql`
+        INSERT INTO trips (
+          trip_no,
+          source,
+          company_id,
+          service_type,
+          passenger_name,
+          passenger_phone,
+          pickup,
+          drop,
+          pickup_lat,
+          pickup_lng,
+          drop_lat,
+          drop_lng,
+          pickup_place_id,
+          drop_place_id,
+          scheduled_date,
+          scheduled_time,
+          trip_amount,
+          trip_status,
+          payment_status,
+          payment_method,
+          financial_source,
+          vendor_hidden,
+          notes,
+          status_timeline
+        ) VALUES (
+          ${tripNo},
+          ${sourceValue},
+          ${getActiveCompanyId()},
+          ${serviceType},
+          ${payload.passengerName || 'Passenger'},
+          ${payload.passengerPhone || '0000000000'},
+          ${payload.pickup || 'Pickup Location'},
+          ${payload.drop || 'Drop Location'},
+          ${payload.pickupLat ?? null},
+          ${payload.pickupLng ?? null},
+          ${payload.dropLat ?? null},
+          ${payload.dropLng ?? null},
+          ${payload.pickupPlaceId ?? null},
+          ${payload.dropPlaceId ?? null},
+          ${scheduledDate},
+          ${timeWithSec},
+          ${tripAmount},
+          'REQUESTED',
+          'PENDING',
+          'ADMIN_BILLING',
+          'COMPANY_PORTAL',
+          false,
+          ${notesText},
+          ${statusTimelineJson}::jsonb
+        )
+        RETURNING *
+      `
+      return row
+    }
+
+    let inserted: any
+    try {
+      inserted = await insertTripRow('COMPANY')
+    } catch (insertErr: any) {
+      const msg = String(insertErr?.message || '')
+      if (/trip_source|invalid input value for enum/i.test(msg)) {
+        let addedEnum = false
+        try {
+          await sql`ALTER TYPE trip_source ADD VALUE IF NOT EXISTS 'COMPANY'`
+          addedEnum = true
+        } catch {
+          addedEnum = false
+        }
+        inserted = await insertTripRow(addedEnum ? 'COMPANY' : 'VENDOR').catch(() =>
+          insertTripRow('VENDOR')
+        )
+      } else {
+        throw insertErr
+      }
+    }
 
     const savedAmount = inserted.trip_amount != null ? Number(inserted.trip_amount) : tripAmount
     const newTrip: Trip = {
