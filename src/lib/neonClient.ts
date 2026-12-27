@@ -690,15 +690,24 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
     }
 
     let inserted: any
-    try {
-      inserted = await insertTripRow()
-    } catch (insertErr: any) {
-      const msg = String(insertErr?.message || '')
-      if (/trip_source|invalid input value for enum/i.test(msg)) {
-        await sql`ALTER TYPE trip_source ADD VALUE IF NOT EXISTS 'COMPANY'`
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
         inserted = await insertTripRow()
-      } else {
-        throw insertErr
+        break
+      } catch (insertErr: any) {
+        const msg = String(insertErr?.message || '')
+        if (attempt === 3) throw insertErr
+        if (/trip_source/i.test(msg)) {
+          await sql`ALTER TYPE trip_source ADD VALUE IF NOT EXISTS 'COMPANY'`
+        } else if (/payment_method/i.test(msg)) {
+          await sql`ALTER TYPE payment_method ADD VALUE IF NOT EXISTS 'ADMIN_BILLING'`
+        } else if (/financial_source/i.test(msg)) {
+          await sql`ALTER TYPE financial_source ADD VALUE IF NOT EXISTS 'COMPANY_PORTAL'`
+        } else if (/trip_status/i.test(msg)) {
+          await sql`ALTER TYPE trip_status ADD VALUE IF NOT EXISTS 'REQUESTED'`
+        } else {
+          throw insertErr
+        }
       }
     }
 
