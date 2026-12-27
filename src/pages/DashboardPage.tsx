@@ -7,6 +7,7 @@ import {
   Car,
   CheckCircle2,
   ArrowUpRight,
+  XCircle,
 } from 'lucide-react'
 import { vendorApi } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
@@ -16,10 +17,8 @@ import { DataTable } from '../components/ui/DataTable'
 import { CreateTripModal } from '../components/trips/CreateTripModal'
 import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
 import { TripRouteMapModal } from '../components/trips/TripRouteMapModal'
-import { SlideDeleteAction } from '../components/ui/SlideDeleteAction'
-import { SlideDeleteModal } from '../components/ui/SlideDeleteModal'
+import { CancelTripModal } from '../components/trips/CancelTripModal'
 import { EditTripModal } from '../components/trips/EditTripModal'
-import { formatCurrency, canDeleteTrip } from '../lib/utils'
 import type { DashboardData, Trip, ServiceType } from '../types'
 import toast from 'react-hot-toast'
 
@@ -31,6 +30,7 @@ export const DashboardPage: React.FC = () => {
   const [createTripOpen, setCreateTripOpen] = useState(false)
   const [tripServiceType, setTripServiceType] = useState<ServiceType | undefined>(undefined)
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null)
+  const [cancelTrip, setCancelTrip] = useState<Trip | null>(null)
   const [routeTrip, setRouteTrip] = useState<Trip | null>(null)
 
   // Edit & Slide Delete States
@@ -300,39 +300,34 @@ export const DashboardPage: React.FC = () => {
               render: (row) => <StatusBadge status={row.tripStatus} />,
             },
             {
-              key: 'tripAmount',
-              header: 'Fare',
-              render: (row) => (
-                <span className="font-semibold text-slate-800">
-                  {formatCurrency(row.tripAmount || 0)}
-                </span>
-              ),
-            },
-            {
               key: 'actions',
               header: 'Actions',
               className: 'text-right',
               render: (row) => {
-                const canPush =
-                  ['TRIP_CREATED', 'CONFIRMED', 'PENDING', 'SEARCHING_DRIVER'].includes(row.tripStatus) &&
-                  (!row.driverName || row.driverName.toLowerCase().includes('unassigned') || row.driverName === '')
-                const allowModify = canDeleteTrip(row)
-                const openDeleteModal = () =>
-                  setDeletingItem({
-                    type: 'TRIP',
-                    id: row.id,
-                    title: `Trip ${row.tripNo}`,
-                    details: `${row.passengerName} (${row.serviceType}) • ${row.pickup} → ${row.drop}`,
-                  })
+                const st = String(row.tripStatus || '').toUpperCase()
+                const canCancel = ![
+                  'COMPLETED',
+                  'TRIP_COMPLETED',
+                  'CANCELLED',
+                  'CANCELLED_BY_DRIVER',
+                  'CANCELLED_BY_CUSTOMER',
+                  'REJECTED',
+                ].includes(st)
                 return (
-                  <SlideDeleteAction
-                    itemLabel="trip"
-                    onEdit={allowModify ? () => setEditingTrip(row) : undefined}
-                    onPushToDriver={canPush ? () => handlePushToDriver(row) : undefined}
-                    isSearchingDriver={row.tripStatus === 'SEARCHING_DRIVER'}
-                    onDelete={allowModify ? openDeleteModal : undefined}
-                    onSlideDelete={allowModify ? openDeleteModal : undefined}
-                  />
+                  <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    {canCancel ? (
+                      <button
+                        type="button"
+                        onClick={() => setCancelTrip(row)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Cancel
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
+                    )}
+                  </div>
                 )
               },
             },
@@ -356,14 +351,9 @@ export const DashboardPage: React.FC = () => {
         trip={selectedTrip}
         isOpen={!!selectedTrip}
         onClose={() => setSelectedTrip(null)}
-        onDelete={(t) => {
+        onCancelTrip={(t) => {
           setSelectedTrip(null)
-          setDeletingItem({
-            type: 'TRIP',
-            id: t.id,
-            title: `Trip ${t.tripNo}`,
-            details: `${t.passengerName} (${t.serviceType}) • ${t.pickup} → ${t.drop}`,
-          })
+          setCancelTrip(t)
         }}
       />
 
@@ -383,14 +373,10 @@ export const DashboardPage: React.FC = () => {
         onClose={() => setRouteTrip(null)}
       />
 
-      {/* Slide to Delete Modal */}
-      <SlideDeleteModal
-        isOpen={!!deletingItem}
-        onClose={() => setDeletingItem(null)}
-        onConfirmDelete={handleConfirmDelete}
-        title={`Delete ${deletingItem?.type === 'TRIP' ? 'Trip' : 'Transaction'}`}
-        entityName={deletingItem?.title || ''}
-        entityDetails={deletingItem?.details}
+      <CancelTripModal
+        trip={cancelTrip}
+        isOpen={!!cancelTrip}
+        onClose={() => setCancelTrip(null)}
       />
     </div>
   )

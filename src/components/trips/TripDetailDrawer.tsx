@@ -42,7 +42,7 @@ interface TripDetailDrawerProps {
   trip: Trip | null
   isOpen: boolean
   onClose: () => void
-  onDelete?: (trip: Trip) => void
+  onCancelTrip?: (trip: Trip) => void
 }
 
 function isAsDirectedDrop(drop?: string, dropLat?: number, dropLng?: number): boolean {
@@ -57,7 +57,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
   trip,
   isOpen,
   onClose,
-  onDelete,
+  onCancelTrip,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<any>(null)
@@ -771,175 +771,20 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
                 String((liveTrip || trip).tripStatus || '').toUpperCase()
               ) && String((liveTrip || trip).paymentStatus || '').toUpperCase() === 'PENDING'
             ) && <PaymentBadge status={(liveTrip || trip).paymentStatus} />}
-            {['PENDING', 'CONFIRMED', 'TRIP_CREATED', 'SEARCHING_DRIVER'].includes(
-              String((liveTrip || trip).tripStatus || '').toUpperCase()
-            ) &&
-              !(liveTrip || trip).driverId && (
-              <button
-                type="button"
-                onClick={handlePushToDriver}
-                disabled={isPushing || (liveTrip || trip).tripStatus === 'SEARCHING_DRIVER'}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer ${
-                  (liveTrip || trip).tripStatus === 'SEARCHING_DRIVER'
-                    ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                    : 'bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white shadow-amber-500/25'
-                }`}
-                title={
-                  (liveTrip || trip).tripStatus === 'SEARCHING_DRIVER'
-                    ? 'Currently broadcasting to driver app'
-                    : 'Push trip to driver pool'
-                }
-              >
-                <Radio
-                  className={`w-3.5 h-3.5 ${
-                    (liveTrip || trip).tripStatus === 'SEARCHING_DRIVER' ? 'animate-pulse text-amber-700' : 'text-white'
-                  }`}
-                />
-                <span>{(liveTrip || trip).tripStatus === 'SEARCHING_DRIVER' ? 'Searching Driver...' : 'Push to Driver'}</span>
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Searching Driver Broadcast Banner & 2-Minute Fare Boost Panel */}
+        {/* Searching Driver Status Banner */}
         {(liveTrip || trip).tripStatus === 'SEARCHING_DRIVER' && (
-          <div className="p-4 bg-gradient-to-b from-amber-50/90 via-orange-50/50 to-white rounded-2xl border border-amber-300 shadow-xs space-y-3.5 animate-in fade-in">
-            {/* Header: Status + Elapsed Timer */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5 font-bold text-amber-950 text-xs sm:text-sm">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-                </span>
-                <span>Searching for Nearby Drivers</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-mono font-bold text-xs border border-amber-200">
-                <Clock className="w-3.5 h-3.5 text-amber-700" />
-                <span>
-                  {Math.floor(searchSeconds / 60)
-                    .toString()
-                    .padStart(2, '0')}
-                  :
-                  {(searchSeconds % 60).toString().padStart(2, '0')}
-                </span>
-              </div>
+          <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 flex items-center justify-between">
+            <div className="flex items-center gap-2.5 font-bold text-amber-950 text-xs sm:text-sm">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+              </span>
+              <span>Searching for Nearby Drivers</span>
             </div>
-
-            {/* 2-Minute Inactivity Notification */}
-            {searchSeconds >= 120 ? (
-              <div className="p-3 bg-amber-100/90 rounded-xl border border-amber-300/80 flex items-start gap-2.5 text-xs text-amber-950">
-                <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">No driver accepted in 2 minutes!</p>
-                  <p className="text-amber-800 text-[11px] mt-0.5 leading-relaxed">
-                    Trip has been broadcasting for over 2 minutes without an acceptance. Increase the trip fare below to incentivize nearby drivers to accept immediately.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between text-[11px] text-amber-800 bg-amber-50/80 px-3 py-1.5 rounded-lg border border-amber-200/60">
-                <span>Broadcasting live on driver app ({Math.max(0, 120 - searchSeconds)}s until 2-min prompt)</span>
-                <span className="font-bold text-amber-900">Incentive Boost Available</span>
-              </div>
-            )}
-
-            {/* Fare Boost Options (Always visible when searching) */}
-            <div className="pt-2 border-t border-amber-200/70 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Select Trip Fare Incentive:</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-medium">Adds to Agreed Base Fare</span>
-                </div>
-
-                {/* Preset Increments & Custom Fare Input */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {[20, 30, 50, 100].map((amt) => {
-                    const isSelected = selectedBoost === amt && !customBoost
-                    return (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => {
-                          setSelectedBoost(amt)
-                          setCustomBoost('')
-                        }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-amber-500 text-white border-amber-600 shadow-xs scale-105'
-                            : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300 hover:bg-amber-50/50'
-                        }`}
-                      >
-                        + ₹{amt}
-                      </button>
-                    )
-                  })}
-
-                  {/* Custom Fare Input */}
-                  <div className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-xl border border-slate-200 focus-within:border-amber-500 focus-within:ring-1 focus-within:ring-amber-500">
-                    <span className="text-xs font-bold text-slate-500">+ ₹</span>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Custom"
-                      value={customBoost}
-                      onChange={(e) => {
-                        setCustomBoost(e.target.value)
-                        setSelectedBoost(null)
-                      }}
-                      className="w-16 text-xs font-bold text-slate-800 outline-none bg-transparent"
-                    />
-                  </div>
-                </div>
-
-                {/* Dynamic Fare Recalculation Preview Box */}
-                {activeBoostAmount > 0 && (
-                  <div className="p-3 bg-white/95 rounded-xl border border-amber-300 text-xs space-y-1.5 shadow-2xs animate-in fade-in">
-                    <div className="flex justify-between items-center text-slate-600">
-                      <span>New Agreed Base Fare:</span>
-                      <span className="font-bold text-slate-900">
-                        {formatCurrency(financials.baseFare)} →{' '}
-                        <span className="text-amber-700">{formatCurrency(previewBaseFare)}</span>{' '}
-                        <span className="text-[10px] text-emerald-600 font-semibold">(+₹{activeBoostAmount})</span>
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-slate-500 text-[11px]">
-                      <span>Platform Fee (fixed):</span>
-                      <span className="font-semibold text-slate-700">+ ₹5</span>
-                    </div>
-                    <div className="flex justify-between items-center text-slate-600">
-                      <span>Convenience Fee (6% of base):</span>
-                      <span className="font-bold text-slate-900">
-                        + {formatCurrency(previewConvFee)}{' '}
-                        <span className="text-[10px] text-slate-400 font-normal">
-                          (+₹{previewConvFee - financials.convenienceFee})
-                        </span>
-                      </span>
-                    </div>
-                    <div className="pt-2 border-t border-slate-200 flex justify-between items-center font-bold text-sm">
-                      <span className="text-slate-900">New Total Trip Fare:</span>
-                      <span className="text-emerald-700 text-base font-extrabold">
-                        {formatCurrency(previewTotalFare)}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleApplyFareBoost(activeBoostAmount)}
-                      disabled={isUpdatingFare}
-                      className="w-full mt-2.5 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-60"
-                    >
-                      <Zap className="w-3.5 h-3.5 fill-current" />
-                      <span>
-                        {isUpdatingFare
-                          ? 'Updating Fare & Re-broadcasting...'
-                          : `Update Fare to ${formatCurrency(previewTotalFare)} & Re-broadcast`}
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
+            <span className="text-[11px] font-semibold text-amber-700">Dispatched by Admin</span>
           </div>
         )}
 
@@ -1176,7 +1021,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
           />
         </div>
 
-        {/* Footer Actions with Close and Delete */}
+        {/* Footer Actions with Close and Cancel */}
         <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <button
@@ -1186,17 +1031,24 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             >
               Close
             </button>
-            {onDelete && canDeleteTrip(trip) && (
-              <button
-                type="button"
-                onClick={() => onDelete(trip)}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 flex items-center gap-1.5 transition-colors shadow-2xs"
-                title="Delete this Trip"
-              >
-                <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                <span>Delete</span>
-              </button>
-            )}
+            {onCancelTrip &&
+              ![
+                'COMPLETED',
+                'TRIP_COMPLETED',
+                'CANCELLED',
+                'CANCELLED_BY_DRIVER',
+                'CANCELLED_BY_CUSTOMER',
+                'REJECTED',
+              ].includes(String((liveTrip || trip).tripStatus || '').toUpperCase()) && (
+                <button
+                  type="button"
+                  onClick={() => onCancelTrip(trip)}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1.5 transition-colors shadow-2xs"
+                  title="Cancel this Trip"
+                >
+                  <span>Cancel Trip</span>
+                </button>
+              )}
           </div>
           <p className="text-[11px] text-slate-400 text-right">
             Created on {formatDateTime(trip.createdAt)}
