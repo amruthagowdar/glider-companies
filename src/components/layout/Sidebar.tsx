@@ -176,30 +176,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
             onClick={() => setShowLogoutConfirm(false)}
           />
-          <div className="relative bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center border border-slate-100 z-10 animate-in fade-in zoom-in-95 duration-150">
-            <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-500 mx-auto flex items-center justify-center mb-4 text-3xl shadow-inner">
-              😢
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-[#E5DDD4] z-10 animate-in fade-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-[#F3EEE9] text-[#171717] mx-auto flex items-center justify-center mb-4 border border-[#E5DDD4]">
+              <LogOut className="w-5 h-5 text-[#F4770B]" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-2">
-              You are leaving me, {user?.name || 'Harish'}?
+            <h3 className="text-lg font-bold text-[#171717] mb-1.5">
+              Sign out of Company Portal?
             </h3>
-            <p className="text-slate-600 text-sm mb-6 leading-relaxed">
-              Plz come back soon
+            <p className="text-slate-500 text-xs mb-6 leading-relaxed">
+              You are signed in as <span className="font-semibold text-[#171717]">{user?.name || 'Corporate User'}</span>. You will need to sign in again to access your bookings.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirm(false)}
-                className="py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                className="py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEE9] text-[#171717] text-xs font-semibold transition"
               >
-                Stay
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-semibold shadow-sm transition"
+                className="py-2.5 px-4 rounded-xl bg-[#171717] hover:bg-black text-white text-xs font-semibold shadow-sm transition"
               >
-                Yes, Sign Out
+                Sign Out
               </button>
             </div>
           </div>
