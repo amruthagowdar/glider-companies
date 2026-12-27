@@ -14,7 +14,6 @@ import { CalendarPicker } from '../components/ui/DateTimePickers'
 import { useAuth } from '../contexts/AuthContext'
 import { LoadingState } from '../components/ui/LoadingState'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { formatCurrency } from '../lib/utils'
 import type { Trip } from '../types'
 
 export const ReportsPage: React.FC = () => {
@@ -138,7 +137,6 @@ export const ReportsPage: React.FC = () => {
         'Vehicle Category / Type': vehicleInfo,
         'Driver Assigned': t.driverName || 'Unassigned',
         'Trip Status': t.tripStatus,
-        'Fare / Billing': formatCurrency(t.tripAmount || 0),
         'Special Notes': t.notes || '',
         'Created Date': t.createdAt ? t.createdAt.split('T')[0] : '',
       }
@@ -160,7 +158,6 @@ export const ReportsPage: React.FC = () => {
       { wch: 24 }, // Vehicle Category / Type
       { wch: 20 }, // Driver Assigned
       { wch: 16 }, // Trip Status
-      { wch: 28 }, // Fare / Billing
       { wch: 36 }, // Special Notes
       { wch: 15 }, // Created Date
     ]
@@ -330,9 +327,6 @@ export const ReportsPage: React.FC = () => {
               Cancelled: {cancelledCount}
             </span>
           )}
-          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-            Settlement: Wallet & Corporate Billing Active
-          </span>
         </div>
 
         {/* Trips Table */}
@@ -348,13 +342,12 @@ export const ReportsPage: React.FC = () => {
                 <th className="px-3 py-3 text-left">Vehicle Details</th>
                 <th className="px-3 py-3 text-left">Driver</th>
                 <th className="px-3 py-3 text-center">Status</th>
-                <th className="px-4 py-3 text-right">Fare / Settlement</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sky-50">
               {filteredTrips.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Car className="w-8 h-8 text-slate-300" />
                       <p className="text-sm font-semibold text-slate-600">
@@ -411,11 +404,6 @@ export const ReportsPage: React.FC = () => {
                       </td>
                       <td className="px-3 py-3 text-center whitespace-nowrap">
                         <StatusBadge status={trip.tripStatus} />
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <span className="font-semibold text-slate-800">
-                          {formatCurrency(trip.tripAmount || 0)}
-                        </span>
                       </td>
                     </tr>
                   )
