@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Modal } from '../ui/Modal'
+import { CalendarPicker } from '../ui/DateTimePickers'
 import { vendorApi } from '../../lib/api'
 import { logAuditEvent } from '../../lib/auditLogger'
 import type { Trip, Driver, TripStatus } from '../../types'
@@ -184,16 +185,10 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="label text-xs font-semibold">Date</label>
-            <div className="relative">
-              <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="date"
-                required
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="input text-xs pl-9"
-              />
-            </div>
+            <CalendarPicker
+              value={scheduledDate}
+              onChange={setScheduledDate}
+            />
           </div>
 
           <div>

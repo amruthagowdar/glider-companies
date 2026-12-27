@@ -7,6 +7,7 @@ import { vendorApi } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { DataTable, Pagination } from '../components/ui/DataTable'
 import { StatusBadge, PaymentBadge } from '../components/ui/StatusBadge'
+import { CalendarPicker } from '../components/ui/DateTimePickers'
 import { CreateTripModal } from '../components/trips/CreateTripModal'
 import { EditTripModal } from '../components/trips/EditTripModal'
 import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
@@ -309,14 +310,13 @@ export const TripsPage: React.FC = () => {
           </div>
 
           <div>
-            <input
-              type="date"
+            <CalendarPicker
               value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value)
+              onChange={(val) => {
+                setDateFilter(val)
                 setPage(1)
               }}
-              className="input text-xs"
+              placeholder="Filter by date"
             />
           </div>
         </div>

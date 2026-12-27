@@ -10,6 +10,7 @@ import {
 import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import { vendorApi } from '../lib/api'
+import { CalendarPicker } from '../components/ui/DateTimePickers'
 import { useAuth } from '../contexts/AuthContext'
 import { LoadingState } from '../components/ui/LoadingState'
 import { StatusBadge } from '../components/ui/StatusBadge'
@@ -218,22 +219,17 @@ export const ReportsPage: React.FC = () => {
           </div>
 
           {/* Date inputs */}
-          <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="date"
+          <div className="flex items-center gap-2">
+            <CalendarPicker
+              className="w-36"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="text-xs text-slate-700 outline-none bg-transparent"
-              title="Start Date"
+              onChange={setStartDate}
             />
             <span className="text-xs text-slate-400">to</span>
-            <input
-              type="date"
+            <CalendarPicker
+              className="w-36"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="text-xs text-slate-700 outline-none bg-transparent"
-              title="End Date"
+              onChange={setEndDate}
             />
           </div>
         </div>

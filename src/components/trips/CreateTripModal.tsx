@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { Modal } from '../ui/Modal'
 import { ServiceCard } from '../ui/ServiceCard'
 import { LocationMapModal } from './LocationMapModal'
+import { CalendarPicker, TimePicker } from '../ui/DateTimePickers'
 import { vendorApi } from '../../lib/api'
 import { formatCurrency } from '../../lib/utils'
 import type { ServiceType } from '../../types'
@@ -1068,33 +1069,25 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="label">Created Date *</label>
-                    <input
-                      type="date"
+                    <CalendarPicker
                       value={createdDate}
-                      onChange={(e) => setCreatedDate(e.target.value)}
-                      className="input"
-                      required
+                      onChange={setCreatedDate}
                     />
                   </div>
 
                   <div>
                     <label className="label">Booking Date & Time *</label>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="date"
+                      <CalendarPicker
                         value={fromDate}
                         min={getLocalTodayDate()}
-                        onChange={(e) => handleFromDateChange(e.target.value)}
-                        className="input flex-1 min-w-0"
-                        required
+                        onChange={handleFromDateChange}
+                        className="flex-1 min-w-0"
                       />
-                      <input
-                        type="time"
+                      <TimePicker
                         value={fromTime}
-                        min={fromDate === getLocalTodayDate() ? getLiveTimeHHMM() : undefined}
-                        onChange={(e) => handleFromTimeChange(e.target.value)}
-                        className="input w-28 sm:w-32 flex-shrink-0"
-                        required
+                        onChange={handleFromTimeChange}
+                        className="w-32 sm:w-36 flex-shrink-0"
                       />
                     </div>
                   </div>
@@ -1105,21 +1098,16 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                   <div>
                     <label className="label">Date & Time *</label>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="date"
+                      <CalendarPicker
                         value={fromDate}
                         min={getLocalTodayDate()}
-                        onChange={(e) => handleFromDateChange(e.target.value)}
-                        className="input flex-1 min-w-0"
-                        required
+                        onChange={handleFromDateChange}
+                        className="flex-1 min-w-0"
                       />
-                      <input
-                        type="time"
+                      <TimePicker
                         value={fromTime}
-                        min={fromDate === getLocalTodayDate() ? getLiveTimeHHMM() : undefined}
-                        onChange={(e) => handleFromTimeChange(e.target.value)}
-                        className="input w-28 sm:w-32 flex-shrink-0"
-                        required
+                        onChange={handleFromTimeChange}
+                        className="w-32 sm:w-36 flex-shrink-0"
                       />
                     </div>
                   </div>
@@ -1174,21 +1162,16 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                     <div>
                       <label className="label">From Date & Time *</label>
                       <div className="flex items-center gap-2">
-                        <input
-                          type="date"
+                        <CalendarPicker
                           value={fromDate}
                           min={getLocalTodayDate()}
-                          onChange={(e) => handleFromDateChange(e.target.value)}
-                          className="input flex-1 min-w-0"
-                          required
+                          onChange={handleFromDateChange}
+                          className="flex-1 min-w-0"
                         />
-                        <input
-                          type="time"
+                        <TimePicker
                           value={fromTime}
-                          min={fromDate === getLocalTodayDate() ? getLiveTimeHHMM() : undefined}
-                          onChange={(e) => handleFromTimeChange(e.target.value)}
-                          className="input w-28 sm:w-32 flex-shrink-0"
-                          required
+                          onChange={handleFromTimeChange}
+                          className="w-32 sm:w-36 flex-shrink-0"
                         />
                       </div>
                     </div>
@@ -1196,19 +1179,15 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                     <div>
                       <label className="label">To Date & Time *</label>
                       <div className="flex items-center gap-2">
-                        <input
-                          type="date"
+                        <CalendarPicker
                           value={toDate}
-                          onChange={(e) => setToDate(e.target.value)}
-                          className="input flex-1 min-w-0"
-                          required
+                          onChange={setToDate}
+                          className="flex-1 min-w-0"
                         />
-                        <input
-                          type="time"
+                        <TimePicker
                           value={toTime}
-                          onChange={(e) => setToTime(e.target.value)}
-                          className="input w-28 sm:w-32 flex-shrink-0"
-                          required
+                          onChange={setToTime}
+                          className="w-32 sm:w-36 flex-shrink-0"
                         />
                       </div>
                     </div>
