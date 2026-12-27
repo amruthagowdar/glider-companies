@@ -25,7 +25,6 @@ import {
   Calendar,
   Clock,
   Car,
-  Receipt,
   FileText,
   Navigation,
   Compass,
@@ -1114,60 +1113,6 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
               <span>{trip.scheduledTime}</span>
             </div>
           </div>
-        </div>
-
-        {/* Financial & Payment Breakdown - Unfrozen */}
-        <div className="card p-4 sm:p-5 bg-slate-50/80 rounded-2xl border border-sky-200/90 space-y-3 text-xs shadow-xs">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-            <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
-              <Receipt className="w-4 h-4 text-emerald-600" />
-              <span>Financial & Payment Breakdown</span>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-              Active • Escrow Secured
-            </span>
-          </div>
-
-          <div className="space-y-2 text-slate-600 pt-1">
-            <div className="flex justify-between items-center text-slate-700">
-              <span>Agreed Trip Fare:</span>
-              <span className="font-bold text-slate-900 text-xs sm:text-sm">{formatCurrency(financials.baseFare)}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600">
-              <span className="flex items-center gap-1">
-                Platform Fee:
-                <span className="text-[10px] text-slate-400 font-normal">(fixed)</span>
-              </span>
-              <span className="font-semibold text-slate-800">+ {formatCurrency(financials.platformFee)}</span>
-            </div>
-            <div className="flex justify-between items-center text-slate-600">
-              <span className="flex items-center gap-1">
-                Convenience Fee (6%):
-                <span className="text-[10px] text-slate-400 font-normal">(6% of agreed fare)</span>
-              </span>
-              <span className="font-semibold text-slate-800">+ {formatCurrency(financials.convenienceFee)}</span>
-            </div>
-            {(() => {
-              const extraAmt = Number(trip.notes?.match(/\[Toll & Parking:\s*₹?(\d+(?:\.\d+)?)\]/i)?.[1] || 0)
-              return (
-                <>
-                  {extraAmt > 0 && (
-                    <div className="flex justify-between items-center text-slate-600">
-                      <span>Toll & Parking:</span>
-                      <span className="font-semibold text-slate-800">+ {formatCurrency(extraAmt)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center font-bold text-emerald-700 pt-2.5 border-t border-slate-200 text-sm sm:text-base">
-                    <span>Total Trip Fare:</span>
-                    <span className="text-emerald-700 font-extrabold">{formatCurrency(financials.totalAmount + extraAmt)}</span>
-                  </div>
-                </>
-              )
-            })()}
-          </div>
-          <p className="text-[11px] text-slate-500 pt-0.5">
-            Wallet escrow debited and held in secure settlement for driver payout upon trip completion.
-          </p>
         </div>
 
         {/* Vendor Notes */}
