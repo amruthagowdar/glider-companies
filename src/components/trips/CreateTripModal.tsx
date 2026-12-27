@@ -1257,7 +1257,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 {passengerEmail && (
                   <div className="flex justify-between border-b border-sky-100 pb-2">
                     <span className="text-slate-500">Email ID:</span>
-                    <span className="font-semibold text-slate-800 font-mono">
+                    <span className="font-semibold text-slate-800">
                       {passengerEmail}
                     </span>
                   </div>
@@ -1334,10 +1334,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                     </span>
                   </div>
                 )}
-              </div>
-
-              <div className="rounded-xl border border-[#F4770B]/30 bg-[#F4770B]/10 px-4 py-3 text-xs font-semibold text-[#171717]">
-                Fare will be set by Glider Admin before dispatching this trip to the Driver App.
               </div>
 
               {/* Action Toolbar: Download & Share */}

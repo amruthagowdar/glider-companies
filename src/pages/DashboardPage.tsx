@@ -284,14 +284,18 @@ export const DashboardPage: React.FC = () => {
               key: 'pickup',
               header: 'Pickup & Drop',
               render: (row) => (
-                <div className="text-xs max-w-[200px] truncate">
-                  <p className="text-slate-800 truncate" title={row.pickup}>
-                    📍 {row.pickup}
-                  </p>
-                  <p className="text-slate-400 truncate mt-0.5" title={row.drop}>
-                    🏁 {row.drop}
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setRouteTrip(row)
+                  }}
+                  title={`${row.pickup} → ${row.drop}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Navigation className="w-3 h-3 text-sky-700" />
+                  <span>View Route</span>
+                </button>
               ),
             },
             {
