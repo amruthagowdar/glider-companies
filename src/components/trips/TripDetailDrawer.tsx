@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Drawer } from '../ui/Modal'
 import { StatusBadge, PaymentBadge } from '../ui/StatusBadge'
 import { TripStatusTimeline } from '../ui/TripStatusTimeline'
+import { TollParkingReceipts } from './TollParkingReceipts'
 import { formatCurrency, formatDateTime, canDeleteTrip, canCompanyCancelTrip } from '../../lib/utils'
 import { vendorApi } from '../../lib/api'
 import { fetchTripLiveDetailsFromNeon } from '../../lib/neonClient'
@@ -978,36 +979,7 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
         </div>
 
         {/* Driver Toll & Parking Receipts */}
-        {(() => {
-          const tollImg = trip.notes?.match(/\[Toll Receipt:\s*(data:image\/[^;\]]+;base64,[^\]]+)\]/i)?.[1]
-          const parkingImg = trip.notes?.match(/\[Parking Receipt:\s*(data:image\/[^;\]]+;base64,[^\]]+)\]/i)?.[1]
-          const extraAmt = trip.notes?.match(/\[Toll & Parking:\s*₹?(\d+(?:\.\d+)?)\]/i)?.[1]
-          if (!tollImg && !parkingImg && !extraAmt) return null
-          return (
-            <div className="card p-4 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between font-semibold text-slate-700">
-                <span>Toll & Parking Receipts</span>
-                {extraAmt && (
-                  <span className="text-emerald-700 font-bold">+ ₹{extraAmt}</span>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {tollImg && (
-                  <a href={tollImg} target="_blank" rel="noreferrer" className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Toll Receipt</span>
-                    <img src={tollImg} alt="Toll Receipt" className="w-full h-32 object-cover rounded-lg border border-slate-200" />
-                  </a>
-                )}
-                {parkingImg && (
-                  <a href={parkingImg} target="_blank" rel="noreferrer" className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Parking Receipt</span>
-                    <img src={parkingImg} alt="Parking Receipt" className="w-full h-32 object-cover rounded-lg border border-slate-200" />
-                  </a>
-                )}
-              </div>
-            </div>
-          )
-        })()}
+        <TollParkingReceipts notes={trip.notes} />
 
         {/* Status Timeline */}
         <div className="card p-4 space-y-3">
