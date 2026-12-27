@@ -631,7 +631,7 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
       ? rawNotes
       : `[Company Portal] ${rawNotes || 'Created via Glider Company Portal'}`.trim()
 
-    const insertTripRow = async (sourceValue: 'COMPANY' | 'VENDOR') => {
+    const insertTripRow = async () => {
       const [row] = await sql`
         INSERT INTO trips (
           trip_no,
@@ -660,7 +660,7 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
           status_timeline
         ) VALUES (
           ${tripNo},
-          ${sourceValue},
+          'COMPANY',
           ${getActiveCompanyId()},
           ${serviceType},
           ${payload.passengerName || 'Passenger'},
@@ -691,20 +691,12 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
 
     let inserted: any
     try {
-      inserted = await insertTripRow('COMPANY')
+      inserted = await insertTripRow()
     } catch (insertErr: any) {
       const msg = String(insertErr?.message || '')
       if (/trip_source|invalid input value for enum/i.test(msg)) {
-        let addedEnum = false
-        try {
-          await sql`ALTER TYPE trip_source ADD VALUE IF NOT EXISTS 'COMPANY'`
-          addedEnum = true
-        } catch {
-          addedEnum = false
-        }
-        inserted = await insertTripRow(addedEnum ? 'COMPANY' : 'VENDOR').catch(() =>
-          insertTripRow('VENDOR')
-        )
+        await sql`ALTER TYPE trip_source ADD VALUE IF NOT EXISTS 'COMPANY'`
+        inserted = await insertTripRow()
       } else {
         throw insertErr
       }
