@@ -324,10 +324,10 @@ function mapTripRow(r: any): Trip {
     serviceType = r.service_type as ServiceType
   }
 
-  const amount = Number(r.trip_amount) || 1200
+  const amount = r.trip_amount != null ? Number(r.trip_amount) : 0
   const commissionRate = Number(r.commission_rate) || 0.15
-  const commissionAmount = Number(r.commission_amount) || Math.round(amount * commissionRate)
-  const driverPayable = Number(r.driver_payable) || amount - commissionAmount
+  const commissionAmount = r.commission_amount != null ? Number(r.commission_amount) : Math.round(amount * commissionRate)
+  const driverPayable = r.driver_payable != null ? Number(r.driver_payable) : amount - commissionAmount
 
   let statusTimeline = r.status_timeline
   if (typeof statusTimeline === 'string') {
@@ -613,9 +613,9 @@ export function createTripInNeon(payload: any): Promise<Trip> {
 
 async function _createTripInNeon(payload: any): Promise<Trip> {
   const tripNo = payload.tripNo || `TRP-${Math.floor(100000 + Math.random() * 900000)}`
-  const tripAmount = Number(payload.tripAmount) || 1200
+  const tripAmount = payload.tripAmount !== undefined ? Number(payload.tripAmount) : 0
   const serviceType = payload.serviceType || (String(payload.tripNo || '').startsWith('ETS-') ? 'ETS' : 'RAC')
-  const tripStatus = payload.tripStatus || 'TRIP_CREATED'
+  const tripStatus = payload.tripStatus || 'REQUESTED'
   const scheduledDate = payload.scheduledDate || new Date().toISOString().split('T')[0]
   const scheduledTime = payload.scheduledTime || '10:00:00'
   const timeWithSec = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime
@@ -669,18 +669,19 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
         ${payload.dropPlaceId ?? null},
         ${scheduledDate},
         ${timeWithSec},
-        ${0},
+        ${tripAmount},
         'REQUESTED',
         'PENDING',
         'ADMIN_BILLING',
         'COMPANY_PORTAL',
-        true,
+        false,
         ${payload.notes || '[Company Portal] Created via Glider Company Portal'},
         ${statusTimelineJson}::jsonb
       )
       RETURNING *
     `
 
+    const savedAmount = inserted.trip_amount != null ? Number(inserted.trip_amount) : tripAmount
     const newTrip: Trip = {
       id: String(inserted.id),
       tripNo: inserted.trip_no,
@@ -691,10 +692,10 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
       drop: inserted.drop,
       scheduledDate,
       scheduledTime: scheduledTime.slice(0, 5),
-      tripAmount,
+      tripAmount: savedAmount,
       commissionRate: 0.15,
-      commissionAmount: Math.round(tripAmount * 0.15),
-      driverPayable: tripAmount - Math.round(tripAmount * 0.15),
+      commissionAmount: Math.round(savedAmount * 0.15),
+      driverPayable: savedAmount - Math.round(savedAmount * 0.15),
       tripStatus: (inserted.trip_status || tripStatus) as TripStatus,
       paymentStatus: 'PENDING',
       notes: inserted.notes,
@@ -708,45 +709,7 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
     return newTrip
   } catch (err) {
     console.error('Failed to create trip in Neon DB:', err)
-    const fallback: Trip = {
-      id: `trip_${Date.now()}`,
-      tripNo,
-      serviceType,
-      passengerName: payload.passengerName || 'Passenger',
-      passengerPhone: payload.passengerPhone || '0000000000',
-      pickup: payload.pickup || '',
-      drop: payload.drop || '',
-      scheduledDate,
-      scheduledTime: scheduledTime.slice(0, 5),
-      tripAmount,
-      commissionRate: 0.15,
-      commissionAmount: Math.round(tripAmount * 0.15),
-      driverPayable: tripAmount - Math.round(tripAmount * 0.15),
-      tripStatus: 'CONFIRMED',
-      paymentStatus: 'PAID',
-      notes: payload.notes,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    const prevBalance = parseFloat(localStorage.getItem('glide_mock_wallet_balance') || '2500')
-    const newBalance = Math.max(0, prevBalance - tripAmount)
-    localStorage.setItem('glide_mock_wallet_balance', String(newBalance))
-    const fallbackTx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      type: 'DEBIT',
-      amount: tripAmount,
-      previousBalance: prevBalance,
-      newBalance: newBalance,
-      reference: 'TRIP-' + tripNo,
-      description: 'Trip booking fare: ' + tripNo,
-      createdAt: new Date().toISOString(),
-    }
-    const existingTxs: WalletTransaction[] = JSON.parse(localStorage.getItem('glide_mock_txs') || '[]')
-    localStorage.setItem('glide_mock_txs', JSON.stringify([fallbackTx, ...existingTxs]))
-
-    const existing = JSON.parse(localStorage.getItem('glide_mock_trips') || '[]')
-    localStorage.setItem('glide_mock_trips', JSON.stringify([fallback, ...existing]))
-    return fallback
+    throw err
   }
 }
 

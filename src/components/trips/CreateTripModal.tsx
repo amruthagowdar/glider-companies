@@ -297,7 +297,9 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
       onClose()
     },
     onError: (err: unknown) => {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message
       toast.error(msg || 'Failed to create trip')
     },
   })
