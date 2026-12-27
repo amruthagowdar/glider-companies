@@ -281,8 +281,9 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLng: isAirportDrop ? BLR_AIRPORT_COORDS.lng : dropLng,
         scheduledDate: fromDate,
         scheduledTime: fromTime,
-        tripAmount: totalTripFare,
-        notes: `${scheduleNotes} [Agreed Base Fare: ₹${fareNum}] [Platform Fee: +₹${platformFee}] [Convenience Fee (6%): +₹${convenienceFee}] [Total Fare: ₹${totalTripFare}]`.trim(),
+        tripAmount: 0,
+        source: 'COMPANY',
+        notes: `[Company Portal] ${scheduleNotes}`.trim(),
       }
       return (await vendorApi.createTrip(payload)).data
     },
@@ -350,18 +351,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     if (fromDate === getLocalTodayDate() && fromTime < getLiveTimeHHMM()) {
       toast.error('Please select a future time for today')
       return false
-    }
-    if (fareNum <= 0) {
-      toast.error('Trip amount must be greater than ₹0')
-      return false
-    }
-    if (serviceType === 'RAC') {
-      const minFare = AIRPORT_BASE_FARES[vehicleCategory as AirportVehicleCategory] || 900
-      if (fareNum < minFare) {
-        setTripAmount(String(minFare))
-        toast.error(`Airport Transfer fare cannot be less than ₹${minFare} (${vehicleCategory} fixed price)`)
-        return false
-      }
     }
     return true
   }
@@ -1225,99 +1214,22 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 </div>
               )}
 
-              {/* Agreed Fare Section: Rendered across all trip types (RAC, OUTSTATION, PACKAGE) */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="label mb-0">Agreed Trip Amount (₹) *</label>
+              {serviceType === 'OUTSTATION' && (
+                <div className="flex items-center gap-2 text-xs">
+                  <label className="font-semibold text-slate-700">Number of Days:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={outstationDays}
+                    onChange={(e) => {
+                      const days = Math.max(1, parseInt(e.target.value, 10) || 1)
+                      setOutstationDays(days)
+                    }}
+                    className="w-20 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white"
+                  />
                 </div>
-                <input
-                  type="number"
-                  min={
-                    serviceType === 'RAC'
-                      ? (AIRPORT_BASE_FARES[vehicleCategory as AirportVehicleCategory] || 900)
-                      : serviceType === 'PACKAGE'
-                        ? (PACKAGE_RATES[vehicleCategory as AirportVehicleCategory]?.[packageType] || 1000)
-                        : serviceType === 'OUTSTATION'
-                          ? ((OUTSTATION_RATES[vehicleCategory as AirportVehicleCategory]?.perDay || 3900) * outstationDays)
-                          : 1
-                  }
-                  step="10"
-                  value={tripAmount}
-                  onChange={(e) => setTripAmount(e.target.value)}
-                  onBlur={() => {
-                    if (serviceType === 'RAC') {
-                      const minFare = AIRPORT_BASE_FARES[vehicleCategory as AirportVehicleCategory] || 900
-                      if ((parseFloat(tripAmount) || 0) < minFare) {
-                        setTripAmount(String(minFare))
-                        toast.error(`Airport Transfer fare cannot be less than ₹${minFare} (${vehicleCategory} fixed price)`)
-                      }
-                    } else if (serviceType === 'PACKAGE') {
-                      const minFare = PACKAGE_RATES[vehicleCategory as AirportVehicleCategory]?.[packageType] || 1000
-                      if ((parseFloat(tripAmount) || 0) < minFare) {
-                        setTripAmount(String(minFare))
-                        toast.error(`Package fare cannot be less than ₹${minFare} (${vehicleCategory} ${packageType} base fare)`)
-                      }
-                    } else if (serviceType === 'OUTSTATION') {
-                      const perDay = OUTSTATION_RATES[vehicleCategory as AirportVehicleCategory]?.perDay || 3900
-                      const minFare = perDay * outstationDays
-                      if ((parseFloat(tripAmount) || 0) < minFare) {
-                        setTripAmount(String(minFare))
-                        toast.error(`Outstation fare cannot be less than ₹${minFare} (${vehicleCategory} × ${outstationDays} day${outstationDays > 1 ? 's' : ''})`)
-                      }
-                    }
-                  }}
-                  className="input text-lg font-bold"
-                  required
-                />
-                {serviceType === 'PACKAGE' ? (
-                  (() => {
-                    const rates = PACKAGE_RATES[vehicleCategory as AirportVehicleCategory] || PACKAGE_RATES.Sedan
-                    return (
-                      <div className="text-[11px] mt-1 space-y-0.5">
-                        <p className="text-slate-700 font-semibold">
-                          Extra hour: ₹{rates.extraHr}/hr · Extra km: ₹{rates.extraKm}/km
-                        </p>
-                        <p className="text-rose-600 font-bold">
-                          Toll and parking charges will be extra
-                        </p>
-                      </div>
-                    )
-                  })()
-                ) : serviceType === 'OUTSTATION' ? (
-                  (() => {
-                    const rates = OUTSTATION_RATES[vehicleCategory as AirportVehicleCategory] || OUTSTATION_RATES.Sedan
-                    return (
-                      <div className="text-[11px] mt-1.5 space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <label className="font-semibold text-slate-700">Number of Days:</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={30}
-                            value={outstationDays}
-                            onChange={(e) => {
-                              const days = Math.max(1, parseInt(e.target.value, 10) || 1)
-                              setOutstationDays(days)
-                              setTripAmount(String(rates.perDay * days))
-                            }}
-                            className="w-20 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white"
-                          />
-                        </div>
-                        <p className="text-slate-700 font-semibold">
-                          300 km/day fixed ({300 * outstationDays} km) · Extra km: ₹{rates.extraKm}/km · Driver Bata: ₹{rates.bata}/day
-                        </p>
-                        <p className="text-rose-600 font-bold">
-                          Toll, parking + permit charges will be extra
-                        </p>
-                      </div>
-                    )
-                  })()
-                ) : (
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Agreed trip fare for direct corporate billing.
-                  </p>
-                )}
-              </div>
+              )}
 
               <div>
                 <label className="label">Passenger Notes / Special Instructions</label>
@@ -1433,12 +1345,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                     </div>
                   </>
                 )}
-                <div className="flex justify-between border-b border-sky-100 pb-2">
-                  <span className="text-slate-500">Agreed Fare:</span>
-                  <span className="font-bold text-emerald-700 text-sm">
-                    {formatCurrency(fareNum)}
-                  </span>
-                </div>
                 {notes && (
                   <div className="flex justify-between pt-1">
                     <span className="text-slate-500">Notes:</span>
@@ -1449,31 +1355,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 )}
               </div>
 
-              {/* Financial Breakdown Preview */}
-              <div className="card p-3 border-dashed text-xs space-y-1.5 bg-white">
-                <p className="font-semibold text-slate-700">Financial Breakdown Preview:</p>
-                <div className="flex justify-between text-slate-600">
-                  <span>Agreed Base Fare:</span>
-                  <span className="font-medium">{formatCurrency(fareNum)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span className="flex items-center gap-1">
-                    Platform Fee:
-                    <span className="text-[10px] text-slate-400 font-normal">(fixed)</span>
-                  </span>
-                  <span className="font-medium">+ {formatCurrency(platformFee)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span className="flex items-center gap-1">
-                    Convenience Fee (6%):
-                    <span className="text-[10px] text-slate-400 font-normal">(6% of base)</span>
-                  </span>
-                  <span className="font-medium">+ {formatCurrency(convenienceFee)}</span>
-                </div>
-                <div className="flex justify-between font-bold text-emerald-700 pt-1.5 border-t border-slate-200 text-sm">
-                  <span>Total Trip Fare:</span>
-                  <span className="text-emerald-700 font-extrabold">{formatCurrency(totalTripFare)}</span>
-                </div>
+              <div className="rounded-xl border border-[#F4770B]/30 bg-[#F4770B]/10 px-4 py-3 text-xs font-semibold text-[#171717]">
+                Fare will be set by Glider Admin before dispatching this trip to the Driver App.
               </div>
 
               {/* Action Toolbar: Download & Share */}

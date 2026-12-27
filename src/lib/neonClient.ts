@@ -649,11 +649,12 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
         payment_status,
         payment_method,
         financial_source,
+        vendor_hidden,
         notes,
         status_timeline
       ) VALUES (
         ${tripNo},
-        'VENDOR',
+        'COMPANY',
         ${getActiveCompanyId()},
         ${serviceType},
         ${payload.passengerName || 'Passenger'},
@@ -668,12 +669,13 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
         ${payload.dropPlaceId ?? null},
         ${scheduledDate},
         ${timeWithSec},
-        ${tripAmount},
-        ${tripStatus},
-        'PAID',
-        'VENDOR_WALLET',
-        'VENDOR_WALLET',
-        ${payload.notes || 'Created via Atharva Travels Vendor Portal'},
+        ${0},
+        'REQUESTED',
+        'PENDING',
+        'ADMIN_BILLING',
+        'COMPANY_PORTAL',
+        true,
+        ${payload.notes || '[Company Portal] Created via Glider Company Portal'},
         ${statusTimelineJson}::jsonb
       )
       RETURNING *
