@@ -1,17 +1,18 @@
 import React, { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { PlusCircle, Filter, Download, Building2, Car, FileSpreadsheet, XCircle } from 'lucide-react'
+import { PlusCircle, Filter, Download, Building2, Car, FileSpreadsheet } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { vendorApi } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { DataTable, Pagination } from '../components/ui/DataTable'
-import { StatusBadge, PaymentBadge } from '../components/ui/StatusBadge'
+import { StatusBadge } from '../components/ui/StatusBadge'
 import { CalendarPicker } from '../components/ui/DateTimePickers'
 import { CreateTripModal } from '../components/trips/CreateTripModal'
 import { EditTripModal } from '../components/trips/EditTripModal'
 import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
 import { CancelTripModal } from '../components/trips/CancelTripModal'
+import { TripRowActionMenu } from '../components/trips/TripRowActionMenu'
 import { formatDateTime } from '../lib/utils'
 import type { Trip, ServiceType, TripStatus, Driver } from '../types'
 import toast from 'react-hot-toast'
@@ -390,18 +391,6 @@ export const TripsPage: React.FC = () => {
               render: (row) => <StatusBadge status={row.tripStatus} />,
             },
             {
-              key: 'paymentStatus',
-              header: 'Payment',
-              render: (row) =>
-                ['CANCELLED', 'CANCELLED_BY_DRIVER', 'CANCELLED_BY_CUSTOMER', 'REJECTED'].includes(
-                  String(row.tripStatus || '').toUpperCase()
-                ) && String(row.paymentStatus || '').toUpperCase() === 'PENDING' ? (
-                  <span className="text-xs text-slate-400">—</span>
-                ) : (
-                  <PaymentBadge status={row.paymentStatus} />
-                ),
-            },
-            {
               key: 'actions',
               header: 'Actions',
               className: 'text-right',
@@ -416,20 +405,10 @@ export const TripsPage: React.FC = () => {
                   'REJECTED',
                 ].includes(st)
                 return (
-                  <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {canCancel ? (
-                      <button
-                        type="button"
-                        onClick={() => setCancelTrip(row)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        Cancel
-                      </button>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </div>
+                  <TripRowActionMenu
+                    canCancel={canCancel}
+                    onCancel={() => setCancelTrip(row)}
+                  />
                 )
               },
             },

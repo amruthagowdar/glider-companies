@@ -7,7 +7,6 @@ import {
   Car,
   CheckCircle2,
   ArrowUpRight,
-  XCircle,
 } from 'lucide-react'
 import { vendorApi } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
@@ -18,6 +17,7 @@ import { CreateTripModal } from '../components/trips/CreateTripModal'
 import { TripDetailDrawer } from '../components/trips/TripDetailDrawer'
 import { TripRouteMapModal } from '../components/trips/TripRouteMapModal'
 import { CancelTripModal } from '../components/trips/CancelTripModal'
+import { TripRowActionMenu } from '../components/trips/TripRowActionMenu'
 import { EditTripModal } from '../components/trips/EditTripModal'
 import type { DashboardData, Trip, ServiceType } from '../types'
 import toast from 'react-hot-toast'
@@ -239,32 +239,35 @@ export const DashboardPage: React.FC = () => {
           columns={[
             {
               key: 'tripNo',
-              header: 'Trip No',
-              render: (row) => <span className="font-semibold text-sky-900">{row.tripNo}</span>,
-            },
-            {
-              key: 'serviceType',
-              header: 'Service',
+              header: 'Trip',
               render: (row) => {
                 const isETS = row.serviceType === 'ETS' || String(row.tripNo || '').startsWith('ETS-')
                 return (
-                  <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                      isETS
-                        ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-                        : 'bg-sky-50 text-sky-800 border border-sky-200'
-                    }`}
-                  >
-                    {isETS ? 'ETS' : row.serviceType}
-                  </span>
+                  <div className="flex items-center gap-2 py-1 whitespace-nowrap">
+                    <span className="font-mono font-bold text-[#171717]">{row.tripNo}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                        isETS
+                          ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                          : 'bg-sky-50 text-sky-800 border border-sky-200'
+                      }`}
+                    >
+                      {isETS ? 'ETS' : row.serviceType}
+                    </span>
+                  </div>
                 )
               },
             },
             {
               key: 'passengerName',
-              header: 'Passenger',
+              header: 'Passenger & Vehicle',
               render: (row) => (
-                <p className="font-medium text-slate-800">{row.passengerName}</p>
+                <div className="py-1">
+                  <p className="font-semibold text-[#171717]">{row.passengerName}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {row.vehicleRegNo || (row.driverId ? 'Assigned Vehicle' : 'Unassigned')}
+                  </p>
+                </div>
               ),
             },
             {
@@ -283,15 +286,6 @@ export const DashboardPage: React.FC = () => {
                   <Navigation className="w-3 h-3 text-sky-700" />
                   <span>View Route</span>
                 </button>
-              ),
-            },
-            {
-              key: 'vehicleRegNo',
-              header: 'Vehicle',
-              render: (row) => (
-                <span className="text-xs font-medium text-slate-700">
-                  {row.vehicleRegNo || (row.driverId ? 'Assigned Vehicle' : 'Unassigned')}
-                </span>
               ),
             },
             {
@@ -314,20 +308,10 @@ export const DashboardPage: React.FC = () => {
                   'REJECTED',
                 ].includes(st)
                 return (
-                  <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {canCancel ? (
-                      <button
-                        type="button"
-                        onClick={() => setCancelTrip(row)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        Cancel
-                      </button>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </div>
+                  <TripRowActionMenu
+                    canCancel={canCancel}
+                    onCancel={() => setCancelTrip(row)}
+                  />
                 )
               },
             },

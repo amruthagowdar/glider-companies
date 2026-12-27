@@ -6,7 +6,6 @@ import {
   Navigation,
   Bell,
   BarChart3,
-  Settings,
   ChevronRight,
   LogOut,
   X,
@@ -31,7 +30,6 @@ const navItems: Array<{
   { name: 'Bookings', path: '/trips', icon: Navigation },
   { name: 'Notifications', path: '/notifications', icon: Bell, badge: true },
   { name: 'Reports', path: '/reports', icon: BarChart3 },
-  { name: 'Settings', path: '/settings', icon: Settings },
 ]
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
