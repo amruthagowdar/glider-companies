@@ -411,7 +411,14 @@ export const TripsPage: React.FC = () => {
             {
               key: 'paymentStatus',
               header: 'Payment',
-              render: (row) => <PaymentBadge status={row.paymentStatus} />,
+              render: (row) =>
+                ['CANCELLED', 'CANCELLED_BY_DRIVER', 'CANCELLED_BY_CUSTOMER', 'REJECTED'].includes(
+                  String(row.tripStatus || '').toUpperCase()
+                ) && String(row.paymentStatus || '').toUpperCase() === 'PENDING' ? (
+                  <span className="text-xs text-slate-400">—</span>
+                ) : (
+                  <PaymentBadge status={row.paymentStatus} />
+                ),
             },
             {
               key: 'tripAmount',

@@ -766,7 +766,11 @@ export const TripDetailDrawer: React.FC<TripDetailDrawerProps> = ({
             <StatusBadge status={(liveTrip || trip).tripStatus} />
           </div>
           <div className="flex items-center gap-2">
-            <PaymentBadge status={(liveTrip || trip).paymentStatus} />
+            {!(
+              ['CANCELLED', 'CANCELLED_BY_DRIVER', 'CANCELLED_BY_CUSTOMER', 'REJECTED'].includes(
+                String((liveTrip || trip).tripStatus || '').toUpperCase()
+              ) && String((liveTrip || trip).paymentStatus || '').toUpperCase() === 'PENDING'
+            ) && <PaymentBadge status={(liveTrip || trip).paymentStatus} />}
             {['PENDING', 'CONFIRMED', 'TRIP_CREATED', 'SEARCHING_DRIVER'].includes(
               String((liveTrip || trip).tripStatus || '').toUpperCase()
             ) &&
