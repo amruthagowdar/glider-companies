@@ -605,10 +605,21 @@ export async function fetchTripLiveDetailsFromNeon(tripId: string): Promise<Trip
 }
 
 export function createTripInNeon(payload: any): Promise<Trip> {
-  return _createTripInNeon(payload).finally(() => {
-    const cid = getActiveCompanyId()
-    redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
-  })
+  return _createTripInNeon(payload)
+    .then(async (trip) => {
+      await recordPortalAuditLogInNeon({
+        action: 'COMPANY_CREATE_TRIP',
+        entityType: 'TRIP',
+        entityId: trip.tripNo || trip.id,
+        reason: `Company created ${trip.serviceType || 'RAC'} booking ${trip.tripNo}`,
+        newValue: { tripNo: trip.tripNo, serviceType: trip.serviceType, tripAmount: trip.tripAmount },
+      })
+      return trip
+    })
+    .finally(() => {
+      const cid = getActiveCompanyId()
+      redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
+    })
 }
 
 async function _createTripInNeon(payload: any): Promise<Trip> {
@@ -744,10 +755,23 @@ async function _createTripInNeon(payload: any): Promise<Trip> {
 }
 
 export function updateTripInNeon(id: string, payload: any): Promise<Trip | null> {
-  return _updateTripInNeon(id, payload).finally(() => {
-    const cid = getActiveCompanyId()
-    redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
-  })
+  return _updateTripInNeon(id, payload)
+    .then(async (trip) => {
+      if (trip) {
+        await recordPortalAuditLogInNeon({
+          action: 'COMPANY_UPDATE_TRIP',
+          entityType: 'TRIP',
+          entityId: trip.tripNo || id,
+          reason: `Company updated booking ${trip.tripNo || id}`,
+          newValue: { tripStatus: trip.tripStatus, scheduledDate: trip.scheduledDate, scheduledTime: trip.scheduledTime, tripAmount: trip.tripAmount },
+        })
+      }
+      return trip
+    })
+    .finally(() => {
+      const cid = getActiveCompanyId()
+      redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
+    })
 }
 
 async function _updateTripInNeon(id: string, payload: any): Promise<Trip | null> {
@@ -885,10 +909,22 @@ async function _updateTripInNeon(id: string, payload: any): Promise<Trip | null>
 }
 
 export function deleteTripFromNeon(idOrTripNo: string): Promise<boolean> {
-  return _deleteTripFromNeon(idOrTripNo).finally(() => {
-    const cid = getActiveCompanyId()
-    redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
-  })
+  return _deleteTripFromNeon(idOrTripNo)
+    .then(async (ok) => {
+      if (ok) {
+        await recordPortalAuditLogInNeon({
+          action: 'COMPANY_DELETE_TRIP',
+          entityType: 'TRIP',
+          entityId: idOrTripNo,
+          reason: `Company deleted/cancelled booking ${idOrTripNo}`,
+        })
+      }
+      return ok
+    })
+    .finally(() => {
+      const cid = getActiveCompanyId()
+      redisDelCache([`vendor:${cid}:trips`, `vendor:${cid}:dashboard`])
+    })
 }
 
 async function _deleteTripFromNeon(idOrTripNo: string): Promise<boolean> {
@@ -1984,6 +2020,69 @@ export async function sendVendorChatMessageInNeon(payload: {
     recipientName,
     message: String(r.message || payload.message),
     createdAt: r.created_at || new Date().toISOString(),
+  }
+}
+
+export async function recordPortalAuditLogInNeon(entry: {
+  action: string
+  entityType: string
+  entityId?: string
+  reason?: string
+  previousValue?: unknown
+  newValue?: unknown
+}) {
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS admin_audit_logs (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT,
+        actor_email TEXT,
+        actor_role TEXT DEFAULT 'COMPANY',
+        action TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT,
+        reason TEXT,
+        previous_value JSONB,
+        new_value JSONB,
+        ip_address TEXT DEFAULT 'Company Portal',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `
+    const id = `aud-cmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    let actorEmail = 'company@glidercabs.in'
+    let actorId = getActiveCompanyId() || 'company'
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('user') || localStorage.getItem('company_user')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          actorEmail = parsed?.email || parsed?.companyName || parsed?.name || actorEmail
+          actorId = parsed?.id || actorId
+        }
+      } catch {}
+    }
+    await sql`
+      INSERT INTO admin_audit_logs (
+        id, actor_id, actor_email, actor_role, action, entity_type, entity_id,
+        reason, previous_value, new_value, ip_address, created_at
+      )
+      VALUES (
+        ${id},
+        ${String(actorId)},
+        ${String(actorEmail)},
+        ${'COMPANY'},
+        ${entry.action},
+        ${entry.entityType},
+        ${entry.entityId || ''},
+        ${entry.reason || ''},
+        ${entry.previousValue !== undefined ? JSON.stringify(entry.previousValue) : null}::jsonb,
+        ${entry.newValue !== undefined ? JSON.stringify(entry.newValue) : null}::jsonb,
+        ${'Company Portal'},
+        NOW()
+      )
+    `
+  } catch {
+    // Non-blocking audit logging
   }
 }
 
