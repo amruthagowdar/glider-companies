@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MoreVertical, XCircle } from 'lucide-react'
+import { MoreVertical, Pencil, XCircle } from 'lucide-react'
 
 interface TripRowActionMenuProps {
+  canEdit?: boolean
+  onEdit?: () => void
   canCancel: boolean
   onCancel: () => void
 }
 
 export const TripRowActionMenu: React.FC<TripRowActionMenuProps> = ({
+  canEdit,
+  onEdit,
   canCancel,
   onCancel,
 }) => {
@@ -53,7 +57,7 @@ export const TripRowActionMenu: React.FC<TripRowActionMenuProps> = ({
     }
   }, [open])
 
-  if (!canCancel) {
+  if (!canCancel && !(canEdit && onEdit)) {
     return <span className="text-xs text-slate-400">—</span>
   }
 
@@ -78,19 +82,34 @@ export const TripRowActionMenu: React.FC<TripRowActionMenuProps> = ({
             ref={menuRef}
             style={pos}
             onClick={(e) => e.stopPropagation()}
-            className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+            className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl space-y-0.5"
           >
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                onCancel()
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 transition"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Cancel Trip</span>
-            </button>
+            {canEdit && onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onEdit()
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-sky-700 hover:bg-sky-50 transition"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Trip</span>
+              </button>
+            )}
+            {canCancel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onCancel()
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-rose-700 hover:bg-rose-50 transition"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancel Trip</span>
+              </button>
+            )}
           </div>,
           document.body
         )}

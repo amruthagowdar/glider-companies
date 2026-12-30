@@ -1761,17 +1761,17 @@ export async function fetchVendorNotificationsFromNeon(params?: Record<string, a
   const { companyId, companyName } = getStoredVendorMeta()
   const companyIdLower = companyId.toLowerCase()
   const companyNameLower = companyName.toLowerCase()
-  const vendorPrefixedId = `vendor_${companyIdLower}`
-  const vendorPrefixedName = `vendor: ${companyNameLower}`
+  const companyPrefixedId = `company_${companyIdLower}`
+  const companyPrefixedName = `company: ${companyNameLower}`
 
   const [rows, readRows] = await Promise.all([
     sql`
       SELECT * FROM admin_notifications
-      WHERE upper(coalesce(recipient_group, 'ALL')) IN ('ALL', 'VENDORS', 'ALL_VENDORS')
-         OR lower(coalesce(recipient_group, '')) IN (${companyIdLower}, ${vendorPrefixedId})
-         OR lower(coalesce(recipient_name, '')) IN (${companyNameLower}, ${vendorPrefixedName})
+      WHERE upper(coalesce(recipient_group, '')) IN ('COMPANIES', 'ALL_COMPANIES')
+         OR lower(coalesce(recipient_group, '')) IN (${companyIdLower}, ${companyPrefixedId})
+         OR lower(coalesce(recipient_name, '')) IN (${companyNameLower}, ${companyPrefixedName})
          OR (
-           upper(coalesce(sender_role, '')) = 'VENDOR'
+           upper(coalesce(sender_role, '')) = 'COMPANY'
            AND lower(coalesce(sender_name, '')) = ${companyNameLower}
          )
       ORDER BY created_at DESC
@@ -1850,7 +1850,7 @@ export async function sendVendorNotificationToAdminInNeon(payload: {
       ${payload.message.trim()},
       ${type},
       ${companyName},
-      'VENDOR',
+      'COMPANY',
       'ADMIN',
       'All Admins',
       false,

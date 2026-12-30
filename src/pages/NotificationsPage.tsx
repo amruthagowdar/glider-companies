@@ -48,7 +48,7 @@ export const NotificationsPage: React.FC = () => {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const companyId = user?.companyId || 'none'
-  const directChannel = `vendor-${companyId}`
+  const directChannel = `company-${companyId}`
 
   const [activeTab, setActiveTab] = useState<'notifications' | 'chat'>('notifications')
   const [filterType, setFilterType] = useState<string>('')
@@ -59,9 +59,8 @@ export const NotificationsPage: React.FC = () => {
     type: 'INFO',
   })
 
-  const [selectedChannel, setSelectedChannel] = useState<'direct' | 'all-vendors'>('direct')
   const [chatInput, setChatInput] = useState('')
-  const activeChannelId = selectedChannel === 'all-vendors' ? 'all-vendors' : directChannel
+  const activeChannelId = directChannel
 
   const { data, isLoading } = useQuery<{ data: VendorNotificationItem[]; total: number }>({
     queryKey: ['notifications', companyId, filterType],
@@ -330,49 +329,17 @@ export const NotificationsPage: React.FC = () => {
           {/* Channels Sidebar */}
           <div className="card p-3 space-y-2 lg:col-span-1 h-fit">
             <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Admin Channels
+              Admin Support
             </p>
-            <button
-              onClick={() => setSelectedChannel('direct')}
-              className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 ${
-                selectedChannel === 'direct'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
+            <div className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 text-white flex items-center gap-2">
               <Shield className="w-4 h-4 shrink-0" />
               <div className="min-w-0">
                 <p className="truncate font-bold">Direct Admin Support</p>
-                <p
-                  className={`text-[10px] truncate ${
-                    selectedChannel === 'direct' ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                >
+                <p className="text-[10px] truncate text-slate-300">
                   Private 1-on-1 with Admin
                 </p>
               </div>
-            </button>
-
-            <button
-              onClick={() => setSelectedChannel('all-vendors')}
-              className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold transition flex items-center gap-2 ${
-                selectedChannel === 'all-vendors'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate font-bold">All Vendors Channel</p>
-                <p
-                  className={`text-[10px] truncate ${
-                    selectedChannel === 'all-vendors' ? 'text-slate-300' : 'text-slate-400'
-                  }`}
-                >
-                  Admin &amp; All Vendors
-                </p>
-              </div>
-            </button>
+            </div>
           </div>
 
           {/* Chat Thread */}
@@ -380,9 +347,7 @@ export const NotificationsPage: React.FC = () => {
             <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  {selectedChannel === 'direct'
-                    ? 'Direct Admin Support'
-                    : 'All Vendors Channel'}
+                  Direct Admin Support
                 </h3>
                 <p className="text-[11px] text-slate-500">
                   Synced live with Admin Portal ({user?.companyName || 'Vendor'})

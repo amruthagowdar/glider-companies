@@ -394,12 +394,19 @@ export const TripsPage: React.FC = () => {
               key: 'actions',
               header: 'Actions',
               className: 'text-right',
-              render: (row) => (
-                <TripRowActionMenu
-                  canCancel={canCompanyCancelTrip(row)}
-                  onCancel={() => setCancelTrip(row)}
-                />
-              ),
+              render: (row) => {
+                const st = String(row.tripStatus || '').toUpperCase()
+                const canEditBeforePush =
+                  ['TRIP_CREATED', 'PENDING', 'CONFIRMED'].includes(st) && !row.driverId
+                return (
+                  <TripRowActionMenu
+                    canEdit={canEditBeforePush}
+                    onEdit={() => setEditingTrip(row)}
+                    canCancel={canCompanyCancelTrip(row)}
+                    onCancel={() => setCancelTrip(row)}
+                  />
+                )
+              },
             },
           ]}
           data={paginatedTrips}
