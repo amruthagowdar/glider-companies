@@ -2086,4 +2086,21 @@ export async function recordPortalAuditLogInNeon(entry: {
   }
 }
 
+export async function isCompanyActiveInNeon(companyId: string): Promise<boolean> {
+  if (!companyId) return true
+  try {
+    const rows = await sql`
+      SELECT is_active, COALESCE(is_archived, false) AS is_archived
+      FROM companies
+      WHERE id::text = ${companyId}
+      LIMIT 1
+    `
+    if (!rows || rows.length === 0) return false
+    const row = rows[0] as any
+    return Boolean(row.is_active) && !Boolean(row.is_archived)
+  } catch {
+    return true
+  }
+}
+
 

@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { authApi } from '../lib/api'
-import { authenticateVendorFromNeon } from '../lib/neonClient'
+import { authenticateVendorFromNeon, isCompanyActiveInNeon } from '../lib/neonClient'
 import { queryClient } from '../lib/queryClient'
+import toast from 'react-hot-toast'
 import type { User } from '../types'
 
 interface AuthContextType {
@@ -67,6 +68,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null)
     }
   }, [])
+
+  useEffect(() => {
+    const cid = (user as any)?.companyId
+    if (!cid) return
+    let cancelled = false
+    const checkActive = async () => {
+      const active = await isCompanyActiveInNeon(String(cid))
+      if (!cancelled && !active) {
+        toast.error('Your account has been disabled by Admin.')
+        await logout()
+      }
+    }
+    void checkActive()
+    const timer = window.setInterval(() => {
+      void checkActive()
+    }, 15_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [user, logout])
 
   return (
     <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, logout }}>
