@@ -2103,4 +2103,16 @@ export async function isCompanyActiveInNeon(companyId: string): Promise<boolean>
   }
 }
 
+export async function getPlatformSettingsFromNeon(): Promise<Array<{ key: string; value: string }>> {
+  try {
+    const rows = await sql`SELECT key, value FROM platform_settings`
+    return (rows as any[]).map((r) => ({
+      key: String(r.key || ''),
+      value: String(r.value || ''),
+    }))
+  } catch {
+    return []
+  }
+}
+
 

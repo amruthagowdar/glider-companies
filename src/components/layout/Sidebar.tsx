@@ -8,6 +8,8 @@ import {
   BarChart3,
   ChevronRight,
   LogOut,
+  MapPin,
+  Settings,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -27,9 +29,11 @@ const navItems: Array<{
 }> = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
   { name: 'Rent A Cab', path: '/rent-a-cab', icon: Car },
+  { name: 'Garage to Garage', path: '/garage-to-garage', icon: MapPin },
   { name: 'Bookings', path: '/trips', icon: Navigation },
   { name: 'Notifications', path: '/notifications', icon: Bell, badge: true },
   { name: 'Reports', path: '/reports', icon: BarChart3 },
+  { name: 'Settings', path: '/settings', icon: Settings },
 ]
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {

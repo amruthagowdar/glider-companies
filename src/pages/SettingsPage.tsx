@@ -10,9 +10,13 @@ import {
   fetchVendorCompanyLocationFromNeon,
   saveVendorCompanyLocationInNeon,
 } from '../lib/neonClient'
+import { useAuth } from '../contexts/AuthContext'
 
 export const SettingsPage: React.FC = () => {
-  const [companyName, setCompanyName] = useState('Atharva Travels')
+  const { user } = useAuth()
+  const [companyName, setCompanyName] = useState(
+    () => (user as any)?.companyName || user?.name || ''
+  )
   const [address, setAddress] = useState('')
   const [lat, setLat] = useState<number | null>(null)
   const [lng, setLng] = useState<number | null>(null)
