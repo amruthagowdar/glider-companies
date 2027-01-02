@@ -91,7 +91,7 @@ export const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
           <SettingsIcon className="w-5 h-5" />
@@ -104,7 +104,7 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="card p-5 space-y-4">
+      <form onSubmit={handleSave} className="card p-5 space-y-4 max-w-2xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <Building2 className="w-4 h-4 text-blue-600" />
