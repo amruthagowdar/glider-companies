@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { authApi } from '../lib/api'
-import { authenticateVendorFromNeon, isCompanyActiveInNeon } from '../lib/neonClient'
+import { authenticateVendorFromNeon, fetchCompanyPortalFlagsFromNeon } from '../lib/neonClient'
 import { queryClient } from '../lib/queryClient'
 import toast from 'react-hot-toast'
 import type { User } from '../types'
@@ -74,10 +74,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!cid) return
     let cancelled = false
     const checkActive = async () => {
-      const active = await isCompanyActiveInNeon(String(cid))
-      if (!cancelled && !active) {
+      const flags = await fetchCompanyPortalFlagsFromNeon(String(cid))
+      if (cancelled) return
+      if (!flags.isActive) {
         toast.error('Your account has been disabled by Admin.')
         await logout()
+        return
+      }
+      const currentG2G = Boolean((user as any)?.garageToGarageEnabled)
+      if (currentG2G !== flags.garageToGarageEnabled) {
+        const updatedUser = {
+          ...(user as any),
+          garageToGarageEnabled: flags.garageToGarageEnabled,
+        }
+        sessionStorage.setItem('user', JSON.stringify(updatedUser))
+        setUser(updatedUser as User)
       }
     }
     void checkActive()

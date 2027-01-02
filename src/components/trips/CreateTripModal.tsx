@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Modal } from '../ui/Modal'
@@ -6,6 +6,15 @@ import { ServiceCard } from '../ui/ServiceCard'
 import { LocationMapModal } from './LocationMapModal'
 import { CalendarPicker, TimePicker } from '../ui/DateTimePickers'
 import { vendorApi } from '../../lib/api'
+import { useAuth } from '../../contexts/AuthContext'
+import {
+  calculateRouteDistanceKm,
+  fetchGoogleRoute,
+  getSavedCompanyLocation,
+  resolveExactMapCoords,
+  type SavedCompanyLocation,
+} from '../../lib/routing'
+import { fetchVendorCompanyLocationFromNeon } from '../../lib/neonClient'
 import { formatCurrency } from '../../lib/utils'
 import type { ServiceType } from '../../types'
 import {
@@ -252,8 +261,122 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
   const convenienceFee = Math.round(fareNum * 0.06)
   const totalTripFare = fareNum + platformFee + convenienceFee
 
+  const { user } = useAuth()
+  const isG2GEnabled = Boolean((user as any)?.garageToGarageEnabled)
+  const isG2GActive = isG2GEnabled && (serviceType === 'PACKAGE' || serviceType === 'OUTSTATION')
+
+  const [companyHub, setCompanyHub] = useState<SavedCompanyLocation | null>(() => getSavedCompanyLocation())
+  const [g2gCalc, setG2gCalc] = useState({
+    leg1Km: 0,
+    leg2Km: 0,
+    leg3Km: 0,
+    totalKm: 0,
+    estMins: 0,
+    loading: false,
+  })
+
+  useEffect(() => {
+    if (!isOpen || !isG2GActive) return
+    setCompanyHub(getSavedCompanyLocation())
+    void fetchVendorCompanyLocationFromNeon().then((remote) => {
+      if (remote?.address) setCompanyHub(remote)
+    })
+  }, [isOpen, isG2GActive])
+
+  useEffect(() => {
+    if (!isG2GActive || !companyHub?.address || !pickup.trim() || !drop.trim()) {
+      setG2gCalc({ leg1Km: 0, leg2Km: 0, leg3Km: 0, totalKm: 0, estMins: 0, loading: false })
+      return
+    }
+    let cancelled = false
+    const compute = async () => {
+      setG2gCalc((prev) => ({ ...prev, loading: true }))
+      try {
+        const gPt =
+          companyHub.lat != null && companyHub.lng != null
+            ? { lat: companyHub.lat, lng: companyHub.lng }
+            : await resolveExactMapCoords(null, companyHub.address)
+        const pPt =
+          pickupLat != null && pickupLng != null
+            ? { lat: pickupLat, lng: pickupLng }
+            : await resolveExactMapCoords(null, pickup)
+        const dPt =
+          dropLat != null && dropLng != null
+            ? { lat: dropLat, lng: dropLng }
+            : await resolveExactMapCoords(null, drop)
+
+        const [r1, r2, r3] = await Promise.all([
+          fetchGoogleRoute([gPt, pPt]),
+          fetchGoogleRoute([pPt, dPt]),
+          fetchGoogleRoute([dPt, gPt]),
+        ])
+        if (cancelled) return
+
+        const leg1Km =
+          Math.round(calculateRouteDistanceKm(r1 || [[gPt.lat, gPt.lng], [pPt.lat, pPt.lng]]) * 10) / 10
+        const leg2Km =
+          Math.round(calculateRouteDistanceKm(r2 || [[pPt.lat, pPt.lng], [dPt.lat, dPt.lng]]) * 10) / 10
+        const leg3Km =
+          Math.round(calculateRouteDistanceKm(r3 || [[dPt.lat, dPt.lng], [gPt.lat, gPt.lng]]) * 10) / 10
+        const totalKm = Math.round((leg1Km + leg2Km + leg3Km) * 10) / 10
+        const estMins = Math.max(15, Math.round(totalKm * 2.4))
+        setG2gCalc({ leg1Km, leg2Km, leg3Km, totalKm, estMins, loading: false })
+      } catch {
+        if (!cancelled) {
+          setG2gCalc((prev) => ({ ...prev, loading: false }))
+        }
+      }
+    }
+    const timer = window.setTimeout(() => {
+      void compute()
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [isG2GActive, companyHub, pickup, pickupLat, pickupLng, drop, dropLat, dropLng])
+
+  const g2gFareBreakdown = useMemo(() => {
+    if (!isG2GActive) return null
+    if (serviceType === 'PACKAGE') {
+      const rates = PACKAGE_RATES[vehicleCategory as keyof typeof PACKAGE_RATES] || PACKAGE_RATES.Sedan
+      const pkgHrsLimit = packageType === '8 hrs' ? 8 : 4
+      const pkgKmLimit = packageType === '8 hrs' ? 80 : 40
+      const base = rates[packageType]
+      const extraKm = Math.max(0, Math.round((g2gCalc.totalKm - pkgKmLimit) * 10) / 10)
+      const extraHrs = g2gCalc.totalKm > 0 ? Math.max(0, Math.ceil(g2gCalc.estMins / 60) - pkgHrsLimit) : 0
+      const extraKmCharge = Math.round(extraKm * rates.extraKm)
+      const extraHrCharge = Math.round(extraHrs * rates.extraHr)
+      return {
+        base,
+        extraKm,
+        extraHrs,
+        extraKmCharge,
+        extraHrCharge,
+        total: base + extraKmCharge + extraHrCharge,
+      }
+    }
+    const outRates = OUTSTATION_RATES[vehicleCategory as keyof typeof OUTSTATION_RATES] || OUTSTATION_RATES.Sedan
+    const days = Math.max(1, outstationDays)
+    const minKmLimit = days * 300
+    const base = outRates.perDay * days
+    const extraKm = Math.max(0, Math.round((g2gCalc.totalKm - minKmLimit) * 10) / 10)
+    const extraKmCharge = Math.round(extraKm * outRates.extraKm)
+    return {
+      base,
+      extraKm,
+      extraHrs: 0,
+      extraKmCharge,
+      extraHrCharge: 0,
+      total: base + extraKmCharge,
+    }
+  }, [isG2GActive, serviceType, vehicleCategory, packageType, outstationDays, g2gCalc.totalKm, g2gCalc.estMins])
+
   const createTripMutation = useMutation({
     mutationFn: async () => {
+      if (isG2GActive && !companyHub?.address) {
+        throw new Error('Please set your Company Location in Settings before creating a Garage-to-Garage trip.')
+      }
       const finalDrop =
         (serviceType === 'PACKAGE' || serviceType === 'OUTSTATION') && !drop.trim()
           ? 'As Directed'
@@ -261,12 +384,16 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
 
       const vehicleDesc = `${vehicleCategory} (${vehicleType})`
       const pkgRates = PACKAGE_RATES[vehicleCategory as keyof typeof PACKAGE_RATES] || PACKAGE_RATES.Sedan
+      const g2gTags =
+        isG2GActive && companyHub?.address && g2gCalc.totalKm > 0
+          ? ` [Mode: Garage-to-Garage] [Garage: ${companyHub.address}] [G2G_KM: ${g2gCalc.totalKm} km] [G2G_LEGS: ${g2gCalc.leg1Km}+${g2gCalc.leg2Km}+${g2gCalc.leg3Km}]`
+          : ''
       const scheduleNotes =
         serviceType === 'RAC'
           ? `[Created: ${createdDate}] [Booking: ${fromDate} ${fromTime}] [Vehicle: ${vehicleDesc}]${passengerEmail ? ` [Email: ${passengerEmail}]` : ''} ${notes}`.trim()
           : serviceType === 'PACKAGE'
-            ? `[Date: ${fromDate} ${fromTime}] [Package: ${packageType}] [ExtraHr: ₹${pkgRates.extraHr}] [ExtraKm: ₹${pkgRates.extraKm}] [Vehicle: ${vehicleDesc}]${passengerEmail ? ` [Email: ${passengerEmail}]` : ''} ${notes}`.trim()
-            : `[Trip Type: ${tripType}] [From: ${fromDate} ${fromTime} | To: ${toDate} ${toTime}] [Vehicle: ${vehicleDesc}]${passengerEmail ? ` [Email: ${passengerEmail}]` : ''} ${notes}`.trim()
+            ? `[Date: ${fromDate} ${fromTime}] [Package: ${packageType}] [ExtraHr: ₹${pkgRates.extraHr}] [ExtraKm: ₹${pkgRates.extraKm}] [Vehicle: ${vehicleDesc}]${g2gTags}${passengerEmail ? ` [Email: ${passengerEmail}]` : ''} ${notes}`.trim()
+            : `[Trip Type: ${tripType}] [From: ${fromDate} ${fromTime} | To: ${toDate} ${toTime}] [Vehicle: ${vehicleDesc}]${g2gTags}${passengerEmail ? ` [Email: ${passengerEmail}]` : ''} ${notes}`.trim()
 
       const isAirportPickup = serviceType === 'RAC' && airportDirection === 'PICKUP'
       const isAirportDrop = serviceType === 'RAC' && airportDirection === 'DROP'
@@ -282,7 +409,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLng: isAirportDrop ? BLR_AIRPORT_COORDS.lng : dropLng,
         scheduledDate: fromDate,
         scheduledTime: fromTime,
-        tripAmount: 0,
+        tripAmount: isG2GActive && g2gFareBreakdown ? g2gFareBreakdown.total : 0,
         source: 'COMPANY',
         notes: `[Company Portal] ${scheduleNotes}`.trim(),
       }
@@ -1209,6 +1336,62 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                     }}
                     className="w-20 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white"
                   />
+                </div>
+              )}
+
+              {isG2GActive && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Garage-to-Garage Route &amp; Fare Calculation
+                    </span>
+                    {g2gCalc.loading && (
+                      <span className="text-[11px] font-semibold text-amber-600">Calculating route...</span>
+                    )}
+                  </div>
+                  {!companyHub?.address ? (
+                    <p className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      Company Location is not configured. Please set it in <strong>Settings</strong> first.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Garage: <span className="font-semibold text-slate-700">{companyHub.address}</span>
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase">Garage → Pickup</div>
+                          <div className="font-bold text-slate-800">{g2gCalc.leg1Km} km</div>
+                        </div>
+                        <div className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase">Pickup → Drop</div>
+                          <div className="font-bold text-slate-800">{g2gCalc.leg2Km} km</div>
+                        </div>
+                        <div className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+                          <div className="text-[10px] font-semibold text-slate-400 uppercase">Drop → Garage</div>
+                          <div className="font-bold text-slate-800">{g2gCalc.leg3Km} km</div>
+                        </div>
+                        <div className="bg-emerald-50 rounded-lg border border-emerald-200 px-2.5 py-2">
+                          <div className="text-[10px] font-semibold text-emerald-700 uppercase">Total G2G</div>
+                          <div className="font-bold text-emerald-800">
+                            {g2gCalc.totalKm} km • {g2gCalc.estMins} mins
+                          </div>
+                        </div>
+                      </div>
+                      {g2gFareBreakdown && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs border-t border-slate-200">
+                          <span className="text-slate-600">
+                            Base: <strong>{formatCurrency(g2gFareBreakdown.base)}</strong>
+                            {g2gFareBreakdown.extraKm > 0 && ` + Extra ${g2gFareBreakdown.extraKm} km (${formatCurrency(g2gFareBreakdown.extraKmCharge)})`}
+                            {g2gFareBreakdown.extraHrs > 0 && ` + Extra ${g2gFareBreakdown.extraHrs} hr (${formatCurrency(g2gFareBreakdown.extraHrCharge)})`}
+                          </span>
+                          <span className="font-extrabold text-slate-900">
+                            Est. Fare: {formatCurrency(g2gFareBreakdown.total)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 

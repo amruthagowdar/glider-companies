@@ -146,12 +146,14 @@ export async function authenticateVendorFromNeon(email: string, password: string
   if (!portalPasswordColEnsured) {
     try {
       await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS portal_password_hash TEXT`
+      await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS garage_to_garage_enabled BOOLEAN DEFAULT false`
       portalPasswordColEnsured = true
     } catch {}
   }
 
   const rows = await sql`
-    SELECT id, name, code, email, phone, is_active, portal_password_hash
+    SELECT id, name, code, email, phone, is_active, portal_password_hash,
+           COALESCE(garage_to_garage_enabled, false) AS garage_to_garage_enabled
     FROM companies
     WHERE lower(email) = ${cleanEmail}
       AND coalesce(is_archived, false) = false
@@ -215,6 +217,7 @@ export async function authenticateVendorFromNeon(email: string, password: string
     vendorId,
     walletId,
     companyName: String(comp.name),
+    garageToGarageEnabled: comp.garage_to_garage_enabled === true,
   }
 }
 
@@ -2083,6 +2086,33 @@ export async function recordPortalAuditLogInNeon(entry: {
     `
   } catch {
     // Non-blocking audit logging
+  }
+}
+
+export async function fetchCompanyPortalFlagsFromNeon(
+  companyId: string
+): Promise<{ isActive: boolean; garageToGarageEnabled: boolean }> {
+  if (!companyId) return { isActive: true, garageToGarageEnabled: false }
+  try {
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS garage_to_garage_enabled BOOLEAN DEFAULT false`.catch(() => {})
+    const rows = await sql`
+      SELECT is_active,
+             COALESCE(is_archived, false) AS is_archived,
+             COALESCE(garage_to_garage_enabled, false) AS garage_to_garage_enabled
+      FROM companies
+      WHERE id::text = ${companyId}
+      LIMIT 1
+    `
+    if (!rows || rows.length === 0) {
+      return { isActive: false, garageToGarageEnabled: false }
+    }
+    const row = rows[0] as any
+    return {
+      isActive: Boolean(row.is_active) && !Boolean(row.is_archived),
+      garageToGarageEnabled: row.garage_to_garage_enabled === true,
+    }
+  } catch {
+    return { isActive: true, garageToGarageEnabled: false }
   }
 }
 

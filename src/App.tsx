@@ -8,11 +8,18 @@ import { LoginPage } from './pages/LoginPage'
 import { ShareLocationPage } from './pages/ShareLocationPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { RentACabPage } from './pages/RentACabPage'
-import { GarageToGaragePage } from './pages/GarageToGaragePage'
 import { TripsPage } from './pages/TripsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SettingsPage } from './pages/SettingsPage'
+
+const SettingsRouteGuard: React.FC = () => {
+  const { user } = useAuth()
+  if (!(user as any)?.garageToGarageEnabled) {
+    return <Navigate to="/" replace />
+  }
+  return <SettingsPage />
+}
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth()
@@ -50,12 +57,11 @@ export const App: React.FC = () => {
         >
           <Route index element={<DashboardPage />} />
           <Route path="rent-a-cab" element={<RentACabPage />} />
-          <Route path="garage-to-garage" element={<GarageToGaragePage />} />
           <Route path="trips" element={<TripsPage />} />
           <Route path="bookings" element={<TripsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings" element={<SettingsRouteGuard />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
