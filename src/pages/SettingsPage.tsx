@@ -225,7 +225,7 @@ export const SettingsPage: React.FC = () => {
 
       {/* Company Fare (RAC, Package & Outstation) — synced dynamically from Admin */}
       {companyRates && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4 max-w-5xl">
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4 w-full">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2.5">
               <Car className="w-5 h-5 text-sky-600" />
@@ -252,7 +252,7 @@ export const SettingsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-slate-500 border-b border-slate-100">
+                <tr className="text-left text-slate-500 border-b border-slate-100 whitespace-nowrap">
                   <th className="py-2 pr-3 font-semibold">Vehicle Category</th>
                   <th className="py-2 px-2 font-semibold">RAC Base (₹)</th>
                   <th className="py-2 px-2 font-semibold">Pkg 4hr (₹)</th>
