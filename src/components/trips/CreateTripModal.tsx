@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Modal } from '../ui/Modal'
@@ -336,42 +336,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
     }
   }, [isG2GActive, companyHub, pickup, pickupLat, pickupLng, drop, dropLat, dropLng])
 
-  const g2gFareBreakdown = useMemo(() => {
-    if (!isG2GActive) return null
-    if (serviceType === 'PACKAGE') {
-      const rates = PACKAGE_RATES[vehicleCategory as keyof typeof PACKAGE_RATES] || PACKAGE_RATES.Sedan
-      const pkgHrsLimit = packageType === '8 hrs' ? 8 : 4
-      const pkgKmLimit = packageType === '8 hrs' ? 80 : 40
-      const base = rates[packageType]
-      const extraKm = Math.max(0, Math.round((g2gCalc.totalKm - pkgKmLimit) * 10) / 10)
-      const extraHrs = g2gCalc.totalKm > 0 ? Math.max(0, Math.ceil(g2gCalc.estMins / 60) - pkgHrsLimit) : 0
-      const extraKmCharge = Math.round(extraKm * rates.extraKm)
-      const extraHrCharge = Math.round(extraHrs * rates.extraHr)
-      return {
-        base,
-        extraKm,
-        extraHrs,
-        extraKmCharge,
-        extraHrCharge,
-        total: base + extraKmCharge + extraHrCharge,
-      }
-    }
-    const outRates = OUTSTATION_RATES[vehicleCategory as keyof typeof OUTSTATION_RATES] || OUTSTATION_RATES.Sedan
-    const days = Math.max(1, outstationDays)
-    const minKmLimit = days * 300
-    const base = outRates.perDay * days
-    const extraKm = Math.max(0, Math.round((g2gCalc.totalKm - minKmLimit) * 10) / 10)
-    const extraKmCharge = Math.round(extraKm * outRates.extraKm)
-    return {
-      base,
-      extraKm,
-      extraHrs: 0,
-      extraKmCharge,
-      extraHrCharge: 0,
-      total: base + extraKmCharge,
-    }
-  }, [isG2GActive, serviceType, vehicleCategory, packageType, outstationDays, g2gCalc.totalKm, g2gCalc.estMins])
-
   const createTripMutation = useMutation({
     mutationFn: async () => {
       if (isG2GActive && !companyHub?.address) {
@@ -409,7 +373,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         dropLng: isAirportDrop ? BLR_AIRPORT_COORDS.lng : dropLng,
         scheduledDate: fromDate,
         scheduledTime: fromTime,
-        tripAmount: isG2GActive && g2gFareBreakdown ? g2gFareBreakdown.total : 0,
+        tripAmount: 0,
         source: 'COMPANY',
         notes: `[Company Portal] ${scheduleNotes}`.trim(),
       }
@@ -1343,7 +1307,7 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Garage-to-Garage Route &amp; Fare Calculation
+                      Garage-to-Garage Route Calculation
                     </span>
                     {g2gCalc.loading && (
                       <span className="text-[11px] font-semibold text-amber-600">Calculating route...</span>
@@ -1378,18 +1342,6 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
                           </div>
                         </div>
                       </div>
-                      {g2gFareBreakdown && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs border-t border-slate-200">
-                          <span className="text-slate-600">
-                            Base: <strong>{formatCurrency(g2gFareBreakdown.base)}</strong>
-                            {g2gFareBreakdown.extraKm > 0 && ` + Extra ${g2gFareBreakdown.extraKm} km (${formatCurrency(g2gFareBreakdown.extraKmCharge)})`}
-                            {g2gFareBreakdown.extraHrs > 0 && ` + Extra ${g2gFareBreakdown.extraHrs} hr (${formatCurrency(g2gFareBreakdown.extraHrCharge)})`}
-                          </span>
-                          <span className="font-extrabold text-slate-900">
-                            Est. Fare: {formatCurrency(g2gFareBreakdown.total)}
-                          </span>
-                        </div>
-                      )}
                     </>
                   )}
                 </div>
