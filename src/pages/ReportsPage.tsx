@@ -123,6 +123,13 @@ export const ReportsPage: React.FC = () => {
   }, [allTrips, startDate, endDate, tripServiceFilter, tripStatusFilter, tripSearch])
 
   // Export real report to Excel (.xlsx)
+  const sanitizeExcelCell = (val: unknown, maxLen = 10000): string => {
+    const cleaned = String(val ?? '')
+      .replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, '[Image]')
+      .trim()
+    return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen)}...` : cleaned
+  }
+
   const handleExport = () => {
     if (filteredTrips.length === 0) {
       toast.error('No trips available to export for the selected date range.')
@@ -226,8 +233,8 @@ export const ReportsPage: React.FC = () => {
         'Vehicle Category / Type': vehicleInfo,
         'Driver Assigned': t.driverName || 'Unassigned',
         'Driver Vehicle': t.vehicleRegNo || '',
-        'Trip Status': t.tripStatus,
-        'Special Notes': notes,
+        'Trip Status': sanitizeExcelCell(t.tripStatus),
+        'Special Notes': sanitizeExcelCell(notes),
         'Created Date': t.createdAt ? t.createdAt.split('T')[0] : '',
         'Total Km': totalKm,
         'Total Hrs': totalHrs,
