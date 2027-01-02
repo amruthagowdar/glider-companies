@@ -10,6 +10,12 @@ import {
 import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import { vendorApi } from '../lib/api'
+import {
+  COMPANY_RATE_CATEGORIES,
+  fetchCompanyRatesForActiveCompanyFromNeon,
+  type CompanyRateCategory,
+  type CompanyRatesBundle,
+} from '../lib/neonClient'
 import { CalendarPicker } from '../components/ui/DateTimePickers'
 import { useAuth } from '../contexts/AuthContext'
 import { LoadingState } from '../components/ui/LoadingState'
@@ -68,6 +74,13 @@ export const ReportsPage: React.FC = () => {
     },
   })
 
+  const { data: companyRates } = useQuery<CompanyRatesBundle>({
+    queryKey: ['report-company-rates', companyId],
+    enabled: Boolean(user?.companyId),
+    staleTime: 60_000,
+    queryFn: () => fetchCompanyRatesForActiveCompanyFromNeon(user?.companyId),
+  })
+
   // Filter real trips by selected date range and user filters
   const filteredTrips = useMemo(() => {
     return (allTrips || []).filter((trip) => {
@@ -116,13 +129,89 @@ export const ReportsPage: React.FC = () => {
       return
     }
 
+    const resolveCategory = (vehicleText: string): CompanyRateCategory => {
+      const lower = vehicleText.toLowerCase()
+      if (lower.includes('premier')) return 'Premier'
+      if (lower.includes('prime suv') || lower.includes('crysta') || lower.includes('innova')) return 'Prime SUV'
+      if (lower.includes('suv') || lower.includes('ertiga')) return 'SUV'
+      if (lower.includes('prime sedan') || lower.includes('ciaz') || lower.includes('city')) return 'Prime Sedan'
+      return COMPANY_RATE_CATEGORIES[0]
+    }
+
     const rows = filteredTrips.map((t, idx) => {
-      const vehicleMatch = t.notes?.match(/\[Vehicle:\s*([^\]]+)\]/)
+      const notes = t.notes || ''
+      const vehicleMatch = notes.match(/\[Vehicle:\s*([^\]]+)\]/)
       const vehicleInfo = vehicleMatch
         ? vehicleMatch[1]
         : t.vehicleRegNo
           ? `${t.vehicleRegNo}`
           : 'Sedan'
+      const cat = resolveCategory(vehicleInfo)
+
+      const g2gMatch = notes.match(/\[G2G_KM:\s*([\d.]+)\s*km\]/i)
+      const distMatch = notes.match(/\[Distance:\s*([\d.]+)\s*km\]/i)
+      const totalKmRaw =
+        t.actualDistanceKm && t.actualDistanceKm > 0
+          ? t.actualDistanceKm
+          : g2gMatch
+            ? Number(g2gMatch[1])
+            : distMatch
+              ? Number(distMatch[1])
+              : 0
+      const totalKm = Math.round(totalKmRaw * 10) / 10
+
+      const tl: any = t.statusTimeline || {}
+      const startIso = t.boardedAt || tl.BOARDED || tl.TRIP_STARTED || tl.REACHED_PICKUP
+      const endIso = t.completedAt || tl.TRIP_COMPLETED || tl.REACHED_DROP
+      let totalHrs = 0
+      if (startIso && endIso) {
+        const diffMs = new Date(endIso).getTime() - new Date(startIso).getTime()
+        if (Number.isFinite(diffMs) && diffMs > 0) {
+          totalHrs = Math.round((diffMs / 3600000) * 100) / 100
+        }
+      } else {
+        const durMatch = notes.match(/\[Duration:\s*(\d+)\s*min/i)
+        if (durMatch) {
+          totalHrs = Math.round((Number(durMatch[1]) / 60) * 100) / 100
+        }
+      }
+
+      const svcUpper = String(t.serviceType || '').toUpperCase()
+      const pkgMatch = notes.match(/\[Package:\s*(4\s*hrs|8\s*hrs)\]/i)
+      const pkgKey: '4 hrs' | '8 hrs' = pkgMatch && pkgMatch[1].startsWith('8') ? '8 hrs' : '4 hrs'
+
+      let baseFare = 0
+      let extraKm = 0
+      let extraHrs = 0
+      let extraKmRate = 0
+      let extraHrsRate = 0
+
+      if (svcUpper === 'PACKAGE') {
+        const pkgKmLimit = pkgKey === '8 hrs' ? 80 : 40
+        const pkgHrsLimit = pkgKey === '8 hrs' ? 8 : 4
+        const pkgR = companyRates?.packageRates[cat]
+        baseFare = pkgR ? pkgR[pkgKey] : pkgKey === '8 hrs' ? 1800 : 1000
+        extraKmRate = pkgR ? pkgR.extraKm : 13
+        extraHrsRate = pkgR ? pkgR.extraHr : 130
+        extraKm = Math.max(0, Math.round((totalKm - pkgKmLimit) * 10) / 10)
+        extraHrs = totalHrs > 0 ? Math.max(0, Math.ceil(totalHrs) - pkgHrsLimit) : 0
+      } else if (svcUpper === 'OUTSTATION') {
+        const outR = companyRates?.outstationRates[cat]
+        baseFare = outR ? outR.perDay : 3900
+        extraKmRate = outR ? outR.extraKm : 11
+        extraKm = Math.max(0, Math.round((totalKm - 300) * 10) / 10)
+      } else {
+        baseFare = companyRates?.airportBaseFares[cat] ?? 900
+      }
+
+      const tollMatch = notes.match(/\[Toll:\s*₹?\s*([\d.]+)\]/i)
+      const parkingMatch = notes.match(/\[Parking:\s*₹?\s*([\d.]+)\]/i)
+      const toll = Number(tl.tollCharges ?? tl.tollAmount ?? (tollMatch ? tollMatch[1] : 0)) || 0
+      const parking = Number(tl.parkingCharges ?? tl.parkingAmount ?? (parkingMatch ? parkingMatch[1] : 0)) || 0
+
+      const totalAmount = Math.round(
+        baseFare + extraKm * extraKmRate + extraHrs * extraHrsRate + toll + parking
+      )
 
       return {
         'Sl No': idx + 1,
@@ -136,9 +225,20 @@ export const ReportsPage: React.FC = () => {
         'Drop Location': t.drop || 'As Directed',
         'Vehicle Category / Type': vehicleInfo,
         'Driver Assigned': t.driverName || 'Unassigned',
+        'Driver vehicle': t.vehicleRegNo || '',
         'Trip Status': t.tripStatus,
-        'Special Notes': t.notes || '',
+        'Special Notes': notes,
         'Created Date': t.createdAt ? t.createdAt.split('T')[0] : '',
+        'total km': totalKm,
+        'total hrs': totalHrs,
+        'extra km': extraKm,
+        'extra hrs': extraHrs,
+        'base fare': baseFare,
+        'extra km rate': extraKmRate,
+        'extra hrs rate': extraHrsRate,
+        'toll': toll,
+        'parking': parking,
+        'total amount': totalAmount,
       }
     })
 
@@ -157,9 +257,20 @@ export const ReportsPage: React.FC = () => {
       { wch: 34 }, // Drop Location
       { wch: 24 }, // Vehicle Category / Type
       { wch: 20 }, // Driver Assigned
+      { wch: 16 }, // Driver vehicle
       { wch: 16 }, // Trip Status
       { wch: 36 }, // Special Notes
       { wch: 15 }, // Created Date
+      { wch: 12 }, // total km
+      { wch: 12 }, // total hrs
+      { wch: 12 }, // extra km
+      { wch: 12 }, // extra hrs
+      { wch: 12 }, // base fare
+      { wch: 14 }, // extra km rate
+      { wch: 14 }, // extra hrs rate
+      { wch: 10 }, // toll
+      { wch: 10 }, // parking
+      { wch: 14 }, // total amount
     ]
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Trips Report')

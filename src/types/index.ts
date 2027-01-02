@@ -106,6 +106,7 @@ export interface Trip {
   driverLocationAt?: string;
   vehicleId?: string;
   vehicleRegNo?: string;
+  actualDistanceKm?: number;
   tripAmount: number;
   commissionRate: number;
   commissionAmount: number;
