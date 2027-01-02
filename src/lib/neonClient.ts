@@ -2145,4 +2145,132 @@ export async function getPlatformSettingsFromNeon(): Promise<Array<{ key: string
   }
 }
 
+export const COMPANY_RATE_CATEGORIES = [
+  'Sedan',
+  'Prime Sedan',
+  'SUV',
+  'Prime SUV',
+  'Premier',
+] as const
+
+export type CompanyRateCategory = (typeof COMPANY_RATE_CATEGORIES)[number]
+
+export interface CompanyRatesBundle {
+  airportBaseFares: Record<CompanyRateCategory, number>
+  packageRates: Record<
+    CompanyRateCategory,
+    { '4 hrs': number; '8 hrs': number; extraHr: number; extraKm: number }
+  >
+  outstationRates: Record<
+    CompanyRateCategory,
+    { perDay: number; extraKm: number; bata: number }
+  >
+  isCustomSaved: boolean
+}
+
+export async function fetchCompanyRatesForActiveCompanyFromNeon(
+  companyId?: string
+): Promise<CompanyRatesBundle> {
+  const cid = (companyId || getActiveCompanyId() || '').trim()
+  const airportBaseFares: CompanyRatesBundle['airportBaseFares'] = {
+    Sedan: 900,
+    'Prime Sedan': 1100,
+    SUV: 1500,
+    'Prime SUV': 1900,
+    Premier: 2200,
+  }
+  const packageRates: CompanyRatesBundle['packageRates'] = {
+    Sedan: { '4 hrs': 1000, '8 hrs': 1800, extraHr: 130, extraKm: 13 },
+    'Prime Sedan': { '4 hrs': 1100, '8 hrs': 2100, extraHr: 140, extraKm: 14 },
+    SUV: { '4 hrs': 1300, '8 hrs': 2600, extraHr: 160, extraKm: 16 },
+    'Prime SUV': { '4 hrs': 1500, '8 hrs': 2800, extraHr: 180, extraKm: 18 },
+    Premier: { '4 hrs': 1600, '8 hrs': 3100, extraHr: 210, extraKm: 21 },
+  }
+  const outstationRates: CompanyRatesBundle['outstationRates'] = {
+    Sedan: { perDay: 3900, extraKm: 11, bata: 300 },
+    'Prime Sedan': { perDay: 4200, extraKm: 13, bata: 300 },
+    SUV: { perDay: 5100, extraKm: 16, bata: 300 },
+    'Prime SUV': { perDay: 5700, extraKm: 18, bata: 300 },
+    Premier: { perDay: 6600, extraKm: 21, bata: 300 },
+  }
+
+  let isCustomSaved = false
+  try {
+    const rows = await getPlatformSettingsFromNeon()
+    for (const row of rows) {
+      if (row.key === 'airportBaseFares' && row.value) {
+        try {
+          const p = JSON.parse(row.value)
+          for (const cat of COMPANY_RATE_CATEGORIES) {
+            const v = Number(p?.[cat])
+            if (Number.isFinite(v) && v >= 0) airportBaseFares[cat] = v
+          }
+        } catch {}
+      } else if (row.key === 'packageExtraRates' && row.value) {
+        try {
+          const p = JSON.parse(row.value)
+          for (const cat of COMPANY_RATE_CATEGORIES) {
+            if (!p?.[cat]) continue
+            const p4 = Number(p[cat]['4 hrs'])
+            const p8 = Number(p[cat]['8 hrs'])
+            const eHr = Number(p[cat].extraHr)
+            const eKm = Number(p[cat].extraKm)
+            if (Number.isFinite(p4) && p4 >= 0) packageRates[cat]['4 hrs'] = p4
+            if (Number.isFinite(p8) && p8 >= 0) packageRates[cat]['8 hrs'] = p8
+            if (Number.isFinite(eHr) && eHr >= 0) packageRates[cat].extraHr = eHr
+            if (Number.isFinite(eKm) && eKm >= 0) packageRates[cat].extraKm = eKm
+          }
+        } catch {}
+      } else if (row.key === 'outstationExtraRates' && row.value) {
+        try {
+          const p = JSON.parse(row.value)
+          for (const cat of COMPANY_RATE_CATEGORIES) {
+            if (!p?.[cat]) continue
+            const pDay = Number(p[cat].perDay)
+            const eKm = Number(p[cat].extraKm)
+            const bata = Number(p[cat].bata)
+            if (Number.isFinite(pDay) && pDay >= 0) outstationRates[cat].perDay = pDay
+            if (Number.isFinite(eKm) && eKm >= 0) outstationRates[cat].extraKm = eKm
+            if (Number.isFinite(bata) && bata >= 0) outstationRates[cat].bata = bata
+          }
+        } catch {}
+      }
+    }
+
+    if (cid) {
+      const compRow = rows.find((r) => r.key === `companyRates:${cid}` && r.value)
+      if (compRow) {
+        try {
+          const parsed = JSON.parse(compRow.value)
+          for (const cat of COMPANY_RATE_CATEGORIES) {
+            const rac = Number(parsed?.airportBaseFares?.[cat])
+            if (Number.isFinite(rac) && rac >= 0) airportBaseFares[cat] = rac
+            if (parsed?.packageRates?.[cat]) {
+              const p4 = Number(parsed.packageRates[cat]['4 hrs'])
+              const p8 = Number(parsed.packageRates[cat]['8 hrs'])
+              const eHr = Number(parsed.packageRates[cat].extraHr)
+              const eKm = Number(parsed.packageRates[cat].extraKm)
+              if (Number.isFinite(p4) && p4 >= 0) packageRates[cat]['4 hrs'] = p4
+              if (Number.isFinite(p8) && p8 >= 0) packageRates[cat]['8 hrs'] = p8
+              if (Number.isFinite(eHr) && eHr >= 0) packageRates[cat].extraHr = eHr
+              if (Number.isFinite(eKm) && eKm >= 0) packageRates[cat].extraKm = eKm
+            }
+            if (parsed?.outstationRates?.[cat]) {
+              const pDay = Number(parsed.outstationRates[cat].perDay)
+              const eKm = Number(parsed.outstationRates[cat].extraKm)
+              const bata = Number(parsed.outstationRates[cat].bata)
+              if (Number.isFinite(pDay) && pDay >= 0) outstationRates[cat].perDay = pDay
+              if (Number.isFinite(eKm) && eKm >= 0) outstationRates[cat].extraKm = eKm
+              if (Number.isFinite(bata) && bata >= 0) outstationRates[cat].bata = bata
+            }
+          }
+          isCustomSaved = true
+        } catch {}
+      }
+    }
+  } catch {}
+
+  return { airportBaseFares, packageRates, outstationRates, isCustomSaved }
+}
+
 
